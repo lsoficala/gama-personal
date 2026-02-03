@@ -8,6 +8,7 @@ import com.gama.field.ui.screens.home.HomeScreen
 import com.gama.field.ui.screens.home.HomeViewModel
 import com.gama.field.ui.screens.inventory.InventoryScreen
 import com.gama.field.ui.screens.inventory.InventoryViewModel
+import com.gama.field.ui.screens.splash.SplashScreen
 import com.gama.field.ui.screens.users.UsersScreen
 import com.gama.field.ui.screens.users.UsersViewModel
 
@@ -16,12 +17,23 @@ fun AppNavigation(
     navController: NavHostController,
     homeViewModel: HomeViewModel,
     inventoryViewModel: InventoryViewModel,
-    usersViewModel: UsersViewModel
+    usersViewModel: UsersViewModel,
+    showSplash: Boolean = true
 ) {
     NavHost(
         navController = navController,
-        startDestination = Screen.Home.route
+        startDestination = if (showSplash) Screen.Splash.route else Screen.Home.route
     ) {
+        composable(Screen.Splash.route) {
+            SplashScreen(
+                onSplashFinished = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Splash.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+        
         composable(Screen.Home.route) {
             HomeScreen(
                 onNavigateToInventory = {

@@ -23,6 +23,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         
+        // Detectar si es un cold start (primera vez que se abre la app)
+        val isColdStart = savedInstanceState == null
+        
         // Inicializar base de datos y repositorios
         val database = AppDatabase.getDatabase(applicationContext)
         val inventoryRepository = InventoryRepository(database.inventoryDao())
@@ -44,7 +47,8 @@ class MainActivity : ComponentActivity() {
                         navController = navController,
                         homeViewModel = homeViewModel,
                         inventoryViewModel = inventoryViewModel,
-                        usersViewModel = usersViewModel
+                        usersViewModel = usersViewModel,
+                        showSplash = isColdStart
                     )
                 }
             }
