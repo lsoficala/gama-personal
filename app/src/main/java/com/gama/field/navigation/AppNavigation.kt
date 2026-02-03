@@ -1,0 +1,63 @@
+package com.gama.field.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import com.gama.field.ui.screens.home.HomeScreen
+import com.gama.field.ui.screens.home.HomeViewModel
+import com.gama.field.ui.screens.inventory.InventoryScreen
+import com.gama.field.ui.screens.inventory.InventoryViewModel
+import com.gama.field.ui.screens.users.UsersScreen
+import com.gama.field.ui.screens.users.UsersViewModel
+
+@Composable
+fun AppNavigation(
+    navController: NavHostController,
+    homeViewModel: HomeViewModel,
+    inventoryViewModel: InventoryViewModel,
+    usersViewModel: UsersViewModel
+) {
+    NavHost(
+        navController = navController,
+        startDestination = Screen.Home.route
+    ) {
+        composable(Screen.Home.route) {
+            HomeScreen(
+                onNavigateToInventory = {
+                    navController.navigate(Screen.Inventory.route)
+                },
+                onNavigateToUsers = {
+                    navController.navigate(Screen.Users.route)
+                },
+                onNavigateToRecords = {
+                    navController.navigate(Screen.Records.route)
+                },
+                viewModel = homeViewModel
+            )
+        }
+        
+        composable(Screen.Inventory.route) {
+            InventoryScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                viewModel = inventoryViewModel
+            )
+        }
+        
+        composable(Screen.Users.route) {
+            UsersScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                viewModel = usersViewModel
+            )
+        }
+        
+        composable(Screen.Records.route) {
+            // Placeholder para la pantalla de registros
+            // Puedes implementarla más adelante
+        }
+    }
+}
