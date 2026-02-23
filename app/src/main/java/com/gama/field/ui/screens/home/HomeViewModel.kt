@@ -1,10 +1,12 @@
 package com.gama.field.ui.screens.home
 
+import android.app.Activity
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gama.field.data.repository.InventoryRepository
 import com.gama.field.data.repository.UserRepository
-import android.content.Context
+import com.gama.field.data.sync.OneDriveAuthManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -85,5 +87,43 @@ class HomeViewModel(
         _syncResult.value = null
         _syncSuccess.value = null
         _syncEmpty.value = null
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // OneDrive (MSAL)
+    // ─────────────────────────────────────────────────────────
+
+    /** Email de la cuenta Microsoft conectada, null si no hay sesión activa */
+    private val _oneDriveEmail = MutableStateFlow<String?>(null)
+    val oneDriveEmail: StateFlow<String?> = _oneDriveEmail
+
+    private val _oneDriveConnecting = MutableStateFlow(false)
+    val oneDriveConnecting: StateFlow<Boolean> = _oneDriveConnecting
+
+    /** Carga cuenta cacheada (sesión previa) al abrir la app */
+    fun initOneDrive(context: Context) {
+        OneDriveAuthManager.init(context)
+        viewModelScope.launch {
+            _oneDriveEmail.value = OneDriveAuthManager.loadCachedAccount()
+        }
+    }
+
+    /** Abre la pantalla de login de Microsoft en el navegador */
+    fun connectOneDrive(activity: Activity) {
+        if (_oneDriveConnecting.value) return
+        viewModelScope.launch {
+            _oneDriveConnecting.value = true
+            val email = OneDriveAuthManager.acquireTokenInteractive(activity)
+            _oneDriveEmail.value = email
+            _oneDriveConnecting.value = false
+        }
+    }
+
+    /** Desconecta la cuenta Microsoft */
+    fun disconnectOneDrive() {
+        viewModelScope.launch {
+            OneDriveAuthManager.signOut()
+            _oneDriveEmail.value = null
+        }
     }
 }

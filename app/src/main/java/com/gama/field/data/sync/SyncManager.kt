@@ -41,12 +41,13 @@ object SyncManager {
             // 1. Asegurar Wi-Fi
             tryEnableWifi(context)
             
-            // Cargar config
-            try {
+            // Cargar config (opcional - Google Drive la necesita, OneDrive usa MSAL)
+            val configLoaded = try {
                 com.gama.field.data.config.AppConfig.load(context)
+                true
             } catch (e: Exception) {
-                Log.e(TAG, "No se pudo cargar config.json.enc", e)
-                return@withContext SyncResult.Error("Error al cargar configuración")
+                Log.w(TAG, "config.json.enc no disponible – Google Drive deshabilitado", e)
+                false
             }
 
             val id = deviceId(context)
@@ -63,12 +64,16 @@ object SyncManager {
             
             // 3. Sincronizar Inventario
             if (inventoryFile != null) {
-                // Prioridad: OneDrive -> Google Drive (Contingencia)
+                // Prioridad: OneDrive (MSAL) → Google Drive (contingencia, necesita config)
                 val invOneDrive = tryUploadToOneDrive(inventoryFile)
                 if (invOneDrive !is SyncResult.Success) {
-                    Log.w(TAG, "OneDrive falló para inventario, intentando contingencia con Google Drive")
-                    val invGDrive = tryUploadToGoogleDrive(inventoryFile)
-                    if (invGDrive is SyncResult.Error) return@withContext invGDrive
+                    if (configLoaded) {
+                        Log.w(TAG, "OneDrive falló para inventario, intentando Google Drive")
+                        val invGDrive = tryUploadToGoogleDrive(inventoryFile)
+                        if (invGDrive is SyncResult.Error) return@withContext invGDrive
+                    } else {
+                        return@withContext invOneDrive
+                    }
                 }
             }
 
@@ -76,9 +81,13 @@ object SyncManager {
             if (usersFile != null) {
                 val userOneDrive = tryUploadToOneDrive(usersFile)
                 if (userOneDrive !is SyncResult.Success) {
-                    Log.w(TAG, "OneDrive falló para usuarios, intentando contingencia con Google Drive")
-                    val userGDrive = tryUploadToGoogleDrive(usersFile)
-                    if (userGDrive is SyncResult.Error) return@withContext userGDrive
+                    if (configLoaded) {
+                        Log.w(TAG, "OneDrive falló para usuarios, intentando Google Drive")
+                        val userGDrive = tryUploadToGoogleDrive(usersFile)
+                        if (userGDrive is SyncResult.Error) return@withContext userGDrive
+                    } else {
+                        return@withContext userOneDrive
+                    }
                 }
             }
             
@@ -96,43 +105,46 @@ object SyncManager {
         }
     }
 
-    private fun tryUploadToOneDrive(file: File): SyncResult {
-        val config = com.gama.field.data.config.AppConfig.oneDriveConfig 
-            ?: return SyncResult.Error("Configuración de OneDrive no encontrada")
-        
-        if (config.accountId == "PENDIENTE_DEFINIR") {
-            return SyncResult.Error("OneDrive no configurado")
-        }
+    /**
+     * Sube un archivo a OneDrive usando MSAL OAuth.
+     * No requiere config.json.enc ni credenciales hardcodeadas.
+     * El token se obtiene silenciosamente si el usuario ya inició sesión.
+     */
+    private suspend fun tryUploadToOneDrive(file: File): SyncResult {
+        val token = OneDriveAuthManager.acquireTokenSilent()
+            ?: return SyncResult.Error(
+                "OneDrive: no hay sesión activa. " +
+                "Conecta tu cuenta Microsoft desde la pantalla principal."
+            )
 
         return try {
-            // OneDrive (Microsoft Graph) usualmente usa PUT para subir archivos
-            // La ruta parametrizada debería ser algo como: 
-            // https://graph.microsoft.com/v1.0/me/drive/root:/Gama/{filename}:/content
-            val uploadUrl = config.uploadRoute.replace("{${config.deviceIdRouteParam}}", file.name)
+            // Sube a /GamaField/{filename} en el OneDrive del usuario
+            val filename = file.name
+            val uploadUrl = "https://graph.microsoft.com/v1.0/me/drive/root:/GamaField/$filename:/content"
             val url = java.net.URL(uploadUrl)
-            
-            Log.i(TAG, "Intentando subir a OneDrive: $uploadUrl")
-            
+
+            Log.i(TAG, "Subiendo a OneDrive (MSAL): $uploadUrl")
+
             val connection = url.openConnection() as java.net.HttpURLConnection
             connection.requestMethod = "PUT"
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "text/csv")
-            connection.setRequestProperty("Authorization", "Bearer ${config.credentialsData}")
-            
+            connection.setRequestProperty("Authorization", "Bearer $token")
+
             file.inputStream().use { input ->
                 connection.outputStream.use { output ->
                     input.copyTo(output)
                 }
             }
-            
+
             val responseCode = connection.responseCode
             Log.d(TAG, "OneDrive Response Code: $responseCode")
-            
+
             if (responseCode in 200..299) {
-                SyncResult.Success 
+                SyncResult.Success
             } else {
-                val errorMsg = connection.errorStream?.bufferedReader()?.use { it.readText() } ?: "Error en OneDrive"
-                SyncResult.Error("OneDrive falló ($responseCode): ${stripHtml(errorMsg).take(100)}")
+                val errorMsg = connection.errorStream?.bufferedReader()?.use { it.readText() } ?: "Error OneDrive"
+                SyncResult.Error("OneDrive ($responseCode): ${stripHtml(errorMsg).take(100)}")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error OneDrive: ${file.name}", e)

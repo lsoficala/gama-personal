@@ -1,0 +1,16 @@
+{
+  "client_id": "PENDIENTE_CLIENT_ID_AZURE",
+  "authorization_user_agent": "DEFAULT",
+  "redirect_uri": "msauth://com.gama.field/PENDIENTE_KEY_HASH",
+  "broker_redirect_uri_registered": false,
+  "multiple_clouds_supported": false,
+  "authorities": [
+    {
+      "type": "AAD",
+      "audience": {
+        "type": "AzureADandPersonalMicrosoftAccount",
+        "tenant_id": "common"
+      }
+    }
+  ]
+}
