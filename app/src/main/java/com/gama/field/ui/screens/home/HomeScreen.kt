@@ -34,12 +34,9 @@ fun HomeScreen(
     val syncResult by viewModel.syncResult.collectAsState()
     val syncSuccess by viewModel.syncSuccess.collectAsState()
     val syncEmpty by viewModel.syncEmpty.collectAsState()
-    val oneDriveEmail by viewModel.oneDriveEmail.collectAsState()
-    val oneDriveConnecting by viewModel.oneDriveConnecting.collectAsState()
 
     val scrollState = rememberScrollState()
     val ctx = LocalContext.current
-    val activity = ctx as? android.app.Activity
 
     // Reset sync result after 8 seconds (longer for reading errors)
     androidx.compose.runtime.LaunchedEffect(syncSuccess, syncEmpty) {
@@ -131,83 +128,9 @@ fun HomeScreen(
                 onClick = onNavigateToRecords,
                 iconColor = MaterialTheme.colorScheme.tertiary
             )
-            
+
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ── Card conexión OneDrive ──────────────────────────────────────
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (oneDriveEmail != null)
-                        androidx.compose.ui.graphics.Color(0xFFE3F2FD)
-                    else
-                        MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = if (oneDriveEmail != null)
-                            Icons.Outlined.CloudDone
-                        else
-                            Icons.Outlined.CloudOff,
-                        contentDescription = null,
-                        tint = if (oneDriveEmail != null)
-                            androidx.compose.ui.graphics.Color(0xFF1565C0)
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (oneDriveEmail != null) "OneDrive conectado" else "OneDrive desconectado",
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (oneDriveEmail != null) {
-                            Text(
-                                text = oneDriveEmail!!,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        } else {
-                            Text(
-                                text = "Inicia sesión con tu cuenta Microsoft",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    if (oneDriveEmail != null) {
-                        TextButton(onClick = { viewModel.disconnectOneDrive() }) {
-                            Text("Desconectar", color = MaterialTheme.colorScheme.error)
-                        }
-                    } else {
-                        Button(
-                            onClick = { activity?.let { viewModel.connectOneDrive(it) } },
-                            enabled = !oneDriveConnecting,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            if (oneDriveConnecting) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                            } else {
-                                Text("Conectar", fontSize = 13.sp)
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            
             // Feedback de sincronización
             syncEmpty?.let {
                 Card(

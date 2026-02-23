@@ -85,9 +85,6 @@ dependencies {
     // Coil para cargar imágenes (evidencia fotográfica)
     implementation("io.coil-kt:coil-compose:2.5.0")
 
-    // MSAL - Autenticación Microsoft para OneDrive (OAuth sin backend)
-    implementation("com.microsoft.identity.client:msal:5.3.0")
-
     // Testing
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")

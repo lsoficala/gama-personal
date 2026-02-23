@@ -1,199 +1,107 @@
 package com.gama.field.data.sync
 
-import android.app.Activity
-import android.content.Context
 import android.util.Log
-import com.gama.field.R
-import com.microsoft.identity.client.AcquireTokenParameters
-import com.microsoft.identity.client.AcquireTokenSilentParameters
-import com.microsoft.identity.client.AuthenticationCallback
-import com.microsoft.identity.client.IAccount
-import com.microsoft.identity.client.IAuthenticationResult
-import com.microsoft.identity.client.IPublicClientApplication
-import com.microsoft.identity.client.ISingleAccountPublicClientApplication
-import com.microsoft.identity.client.PublicClientApplication
-import com.microsoft.identity.client.exception.MsalException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
+import org.json.JSONObject
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 
 /**
- * Maneja la autenticación con Microsoft (OneDrive) usando MSAL OAuth.
+ * Autenticación con Microsoft Graph usando Client Credentials (app-to-app).
+ * No requiere login del usuario — las credenciales están configuradas aquí.
  *
- * Flujo:
- * 1. Al arrancar la app se llama a init() + loadCachedAccount() para ver si el
- *    usuario ya inició sesión antes.
- * 2. Si no hay sesión → mostrar botón "Conectar OneDrive" → llama acquireTokenInteractive().
- * 3. Para sync en background → acquireTokenSilent() renueva el token sin molestar al usuario.
- * 4. El usuario puede desconectarse con signOut().
- *
- * CONFIGURACIÓN REQUERIDA (una sola vez):
- *   - Registrar la app en portal.azure.com → App Registrations → New registration
- *     · Tipo: Public client/native (mobile & desktop)
- *     · URI de redirección: msauth://com.gama.field/{KEY_HASH}
- *   - Obtener KEY_HASH del keystore debug:
- *       keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore | openssl sha1 -binary | openssl base64
- *   - Llenar res/raw/msal_config.json con client_id y redirect_uri obtenidos
+ * PASOS PARA ACTIVAR (solo una vez en Azure Portal):
+ *   1. portal.azure.com → App registrations → tu app → "Certificates & secrets"
+ *      → "New client secret" → copia el valor y pégalo en CLIENT_SECRET abajo.
+ *   2. "API permissions" → "Add a permission" → Microsoft Graph
+ *      → "Application permissions" → busca "Files.ReadWrite.All" → Add.
+ *   3. Clic en "Grant admin consent for [tu org]" (botón verde).
+ *   4. En ONEDRIVE_TARGET_USER pon el email corporativo cuyo OneDrive
+ *      recibirá los archivos (ej. "nicolas@tuempresa.com").
  */
 object OneDriveAuthManager {
     private const val TAG = "OneDriveAuth"
-    val SCOPES = listOf("https://graph.microsoft.com/Files.ReadWrite")
 
-    @Volatile private var msalApp: ISingleAccountPublicClientApplication? = null
-    @Volatile private var currentAccount: IAccount? = null
+    // ── CONFIGURACIÓN ─────────────────────────────────────────────────────────
+    private const val CLIENT_ID     = "ea85b9a5-3f86-4f77-972a-d3c34bfcd6d2"
+    private const val TENANT_ID     = "ea63fe67-f0e9-46fe-8a26-5bf2080d15a1"
+    /** Crea un client secret en Azure y pégalo aquí */
+    private const val CLIENT_SECRET = "PENDIENTE_CLIENT_SECRET"
+    /** Email del usuario cuyo OneDrive recibe los archivos */
+    const val ONEDRIVE_TARGET_USER  = "PENDIENTE_EMAIL_DESTINO"
+    /** Carpeta dentro del OneDrive donde se guardan los CSV */
+    const val ONEDRIVE_FOLDER       = "GamaField"
+    // ──────────────────────────────────────────────────────────────
 
-    // ─────────────────────────────────────────────────────────
-    // Inicialización
-    // ─────────────────────────────────────────────────────────
-
-    /**
-     * Inicializa MSAL. Llamar una sola vez en MainActivity.onCreate().
-     * El callback devuelve el resultado de forma asíncrona, así que la
-     * app puede seguir cargando mientras tanto.
-     */
-    fun init(context: Context) {
-        if (msalApp != null) return
-        try {
-            PublicClientApplication.createSingleAccountPublicClientApplication(
-                context.applicationContext,
-                R.raw.msal_config,
-                object : IPublicClientApplication.ISingleAccountApplicationCreatedListener {
-                    override fun onCreated(application: ISingleAccountPublicClientApplication) {
-                        msalApp = application
-                        Log.i(TAG, "MSAL inicializado correctamente")
-                    }
-                    override fun onError(exception: MsalException) {
-                        Log.e(TAG, "Error al inicializar MSAL: ${exception.message}")
-                    }
-                }
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Excepción al inicializar MSAL", e)
-        }
-    }
-
-    // ─────────────────────────────────────────────────────────
-    // Estado de sesión
-    // ─────────────────────────────────────────────────────────
+    // Caché del token para no llamar el endpoint en cada archivo
+    @Volatile private var cachedToken: String? = null
+    @Volatile private var tokenExpiresAt: Long = 0L
 
     /**
-     * Verifica si hay una cuenta en caché (sesión previa).
-     * Devuelve el email si hay sesión activa, null si no.
-     * Llamar en el init del ViewModel de Home.
+     * Devuelve un token válido. Si el cacheado sigue vigente lo reutiliza;
+     * si no, pide uno nuevo al endpoint de Azure.
      */
-    suspend fun loadCachedAccount(): String? = withContext(Dispatchers.IO) {
-        val app = msalApp ?: return@withContext null
-        suspendCancellableCoroutine { cont ->
-            app.getCurrentAccountAsync(object : ISingleAccountPublicClientApplication.CurrentAccountCallback {
-                override fun onAccountLoaded(activeAccount: IAccount?) {
-                    currentAccount = activeAccount
-                    cont.resume(activeAccount?.username)
-                }
-                override fun onAccountChanged(prior: IAccount?, current: IAccount?) {
-                    currentAccount = current
-                    cont.resume(current?.username)
-                }
-                override fun onError(exception: MsalException) {
-                    Log.e(TAG, "Error cargando cuenta en caché", exception)
-                    cont.resume(null)
-                }
-            })
-        }
-    }
-
-    fun getSignedInEmail(): String? = currentAccount?.username
-
-    // ─────────────────────────────────────────────────────────
-    // Autenticación con UI (primera vez)
-    // ─────────────────────────────────────────────────────────
-
-    /**
-     * Abre el login de Microsoft en el navegador del dispositivo.
-     * DEBE llamarse desde el hilo principal (lo hace withContext(Main)).
-     * Devuelve el email del usuario si tuvo éxito, null si canceló o falló.
-     */
-    suspend fun acquireTokenInteractive(activity: Activity): String? =
-        withContext(Dispatchers.Main) {
-            val app = msalApp ?: return@withContext null
-            suspendCancellableCoroutine { cont ->
-                val params = AcquireTokenParameters.Builder()
-                    .startAuthorizationFromActivity(activity)
-                    .withScopes(SCOPES)
-                    .withCallback(object : AuthenticationCallback {
-                        override fun onSuccess(result: IAuthenticationResult) {
-                            currentAccount = result.account
-                            Log.i(TAG, "Login exitoso: ${result.account.username}")
-                            cont.resume(result.account.username)
-                        }
-                        override fun onError(exception: MsalException) {
-                            Log.e(TAG, "Error en login interactivo", exception)
-                            cont.resume(null)
-                        }
-                        override fun onCancel() {
-                            Log.i(TAG, "Login cancelado por el usuario")
-                            cont.resume(null)
-                        }
-                    })
-                    .build()
-                app.acquireToken(params)
-            }
+    suspend fun getAccessToken(): String? = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        if (cachedToken != null && now < tokenExpiresAt) {
+            return@withContext cachedToken
         }
 
-    // ─────────────────────────────────────────────────────────
-    // Token silencioso (background sync)
-    // ─────────────────────────────────────────────────────────
-
-    /**
-     * Obtiene un token de acceso válido sin mostrar UI.
-     * MSAL lo renueva automáticamente si el token expiró.
-     * Devuelve null si no hay sesión activa (el usuario necesita autenticarse).
-     */
-    suspend fun acquireTokenSilent(): String? = withContext(Dispatchers.IO) {
-        val app = msalApp ?: return@withContext null
-
-        // Si currentAccount está vacío, intentamos cargar desde caché
-        if (currentAccount == null) {
-            loadCachedAccount()
+        if (CLIENT_SECRET == "PENDIENTE_CLIENT_SECRET") {
+            Log.e(TAG, "CLIENT_SECRET no configurado en OneDriveAuthManager.kt")
+            return@withContext null
         }
-
-        val account = currentAccount ?: return@withContext null
+        if (ONEDRIVE_TARGET_USER == "PENDIENTE_EMAIL_DESTINO") {
+            Log.e(TAG, "ONEDRIVE_TARGET_USER no configurado en OneDriveAuthManager.kt")
+            return@withContext null
+        }
 
         return@withContext try {
-            val params = AcquireTokenSilentParameters.Builder()
-                .withScopes(SCOPES)
-                .forAccount(account)
-                .fromAuthority(account.authority)
-                .build()
-            val result = app.acquireTokenSilent(params)
-            result.accessToken
-        } catch (e: MsalException) {
-            Log.w(TAG, "Token silencioso falló (${e.errorCode}). Se requiere login.", e)
-            null
+            val tokenUrl = "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token"
+            val body = listOf(
+                "grant_type"    to "client_credentials",
+                "client_id"     to CLIENT_ID,
+                "client_secret" to CLIENT_SECRET,
+                "scope"         to "https://graph.microsoft.com/.default"
+            ).joinToString("&") { (k, v) ->
+                "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}"
+            }
+
+            val conn = (URL(tokenUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            }
+            OutputStreamWriter(conn.outputStream).use { it.write(body) }
+
+            val responseCode = conn.responseCode
+            val responseBody = if (responseCode in 200..299)
+                conn.inputStream.bufferedReader().readText()
+            else
+                conn.errorStream?.bufferedReader()?.readText() ?: ""
+
+            if (responseCode in 200..299) {
+                val json = JSONObject(responseBody)
+                val token = json.getString("access_token")
+                val expiresIn = json.optLong("expires_in", 3600L)
+                cachedToken = token
+                tokenExpiresAt = now + (expiresIn - 120) * 1000 // -2 min de margen
+                Log.i(TAG, "Token obtenido correctamente (expira en ${expiresIn}s)")
+                token
+            } else {
+                Log.e(TAG, "Error obteniendo token ($responseCode): $responseBody")
+                null
+            }
         } catch (e: Exception) {
-            Log.w(TAG, "Error obteniendo token silencioso", e)
+            Log.e(TAG, "Excepción al obtener token", e)
             null
         }
     }
 
-    // ─────────────────────────────────────────────────────────
-    // Cerrar sesión
-    // ─────────────────────────────────────────────────────────
-
-    suspend fun signOut() = withContext(Dispatchers.IO) {
-        val app = msalApp ?: return@withContext
-        suspendCancellableCoroutine<Unit> { cont ->
-            app.signOut(object : ISingleAccountPublicClientApplication.SignOutCallback {
-                override fun onSignOut() {
-                    currentAccount = null
-                    Log.i(TAG, "Sesión OneDrive cerrada")
-                    cont.resume(Unit)
-                }
-                override fun onError(exception: MsalException) {
-                    Log.e(TAG, "Error al cerrar sesión", exception)
-                    cont.resume(Unit)
-                }
-            })
-        }
-    }
+    fun isConfigured(): Boolean =
+        CLIENT_SECRET != "PENDIENTE_CLIENT_SECRET" &&
+        ONEDRIVE_TARGET_USER != "PENDIENTE_EMAIL_DESTINO"
 }

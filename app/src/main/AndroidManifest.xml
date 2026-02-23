@@ -40,20 +40,6 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- MSAL: Activity necesaria para el callback de login de Microsoft -->
-        <activity
-            android:name="com.microsoft.identity.client.BrowserTabActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="msauth"
-                    android:host="com.gama.field" />
-            </intent-filter>
-        </activity>
-
     </application>
 
 </manifest>

@@ -41,7 +41,7 @@ object SyncManager {
             // 1. Asegurar Wi-Fi
             tryEnableWifi(context)
             
-            // Cargar config (opcional - Google Drive la necesita, OneDrive usa MSAL)
+            // Cargar config (opcional - Google Drive la necesita)
             val configLoaded = try {
                 com.gama.field.data.config.AppConfig.load(context)
                 true
@@ -106,24 +106,31 @@ object SyncManager {
     }
 
     /**
-     * Sube un archivo a OneDrive usando MSAL OAuth.
-     * No requiere config.json.enc ni credenciales hardcodeadas.
-     * El token se obtiene silenciosamente si el usuario ya inició sesión.
+     * Sube un archivo a OneDrive usando Client Credentials (app-to-app, sin login de usuario).
+     * Requiere CLIENT_SECRET y ONEDRIVE_TARGET_USER configurados en OneDriveAuthManager.kt.
      */
     private suspend fun tryUploadToOneDrive(file: File): SyncResult {
-        val token = OneDriveAuthManager.acquireTokenSilent()
+        if (!OneDriveAuthManager.isConfigured()) {
+            return SyncResult.Error(
+                "OneDrive no configurado. Llena CLIENT_SECRET y ONEDRIVE_TARGET_USER " +
+                "en OneDriveAuthManager.kt."
+            )
+        }
+
+        val token = OneDriveAuthManager.getAccessToken()
             ?: return SyncResult.Error(
-                "OneDrive: no hay sesión activa. " +
-                "Conecta tu cuenta Microsoft desde la pantalla principal."
+                "OneDrive: no se pudo obtener token. " +
+                "Verifica CLIENT_SECRET y permisos en Azure."
             )
 
         return try {
-            // Sube a /GamaField/{filename} en el OneDrive del usuario
             val filename = file.name
-            val uploadUrl = "https://graph.microsoft.com/v1.0/me/drive/root:/GamaField/$filename:/content"
+            val folder = OneDriveAuthManager.ONEDRIVE_FOLDER
+            val user   = OneDriveAuthManager.ONEDRIVE_TARGET_USER
+            val uploadUrl = "https://graph.microsoft.com/v1.0/users/$user/drive/root:/$folder/$filename:/content"
             val url = java.net.URL(uploadUrl)
 
-            Log.i(TAG, "Subiendo a OneDrive (MSAL): $uploadUrl")
+            Log.i(TAG, "Subiendo a OneDrive: $uploadUrl")
 
             val connection = url.openConnection() as java.net.HttpURLConnection
             connection.requestMethod = "PUT"

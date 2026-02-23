@@ -17,7 +17,6 @@ import androidx.navigation.compose.rememberNavController
 import com.gama.field.data.database.AppDatabase
 import com.gama.field.data.repository.InventoryRepository
 import com.gama.field.data.repository.UserRepository
-import com.gama.field.data.sync.OneDriveAuthManager
 import com.gama.field.navigation.AppNavigation
 import com.gama.field.ui.screens.home.HomeViewModel
 import com.gama.field.ui.screens.inventory.InventoryViewModel
@@ -41,9 +40,6 @@ class MainActivity : ComponentActivity() {
         val homeViewModel = HomeViewModel(inventoryRepository, userRepository)
         val inventoryViewModel = InventoryViewModel(inventoryRepository)
         val usersViewModel = UsersViewModel(userRepository)
-
-        // Inicializar autenticación Microsoft (OneDrive) y cargar sesión cacheada
-        homeViewModel.initOneDrive(applicationContext)
         
         // Quitamos la lógica de acceso directo anclado que generaba múltiples íconos
 
