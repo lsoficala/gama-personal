@@ -129,7 +129,7 @@ fun InventoryScreen(
         onDispose {
             val state = viewModel.formState.value
             if (state.nodo.isNotBlank() || state.estructura.isNotBlank() || state.contrato.isNotBlank()) {
-                viewModel.saveInventory()
+                viewModel.saveInventory(context)
             }
         }
     }
@@ -447,7 +447,7 @@ fun InventoryScreen(
                                 }
                             } catch (_: Exception) {}
                         }
-                        viewModel.saveInventory()
+                        viewModel.saveInventory(context)
                     }
                 },
                 modifier = Modifier

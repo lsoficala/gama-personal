@@ -1,9 +1,11 @@
 package com.gama.field.ui.screens.inventory
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gama.field.data.model.InventoryItem
 import com.gama.field.data.repository.InventoryRepository
+import com.gama.field.utils.renamePhotosForRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -77,7 +79,7 @@ class InventoryViewModel(
         _formState.value = _formState.value.copy(fotos = currentFotos)
     }
 
-    fun saveInventory() {
+    fun saveInventory(context: Context? = null) {
         val state = _formState.value
         val errors = mutableMapOf<String, String>()
         
@@ -114,10 +116,18 @@ class InventoryViewModel(
             )
             val insertedId = repository.insert(itemToInsert)
             
-            // Sincronizar campo item con el ID generado
+            // Renombrar fotos usando el consecutivo del registro como nombre base
+            val fotosFinales = if (context != null && state.fotos.isNotEmpty()) {
+                renamePhotosForRecord(context, state.fotos, insertedId)
+            } else {
+                state.fotos
+            }
+
+            // Sincronizar campo item con el ID generado y guardar fotos renombradas
             val itemWithSyncedId = itemToInsert.copy(
                 id = insertedId,
-                item = insertedId.toString()
+                item = insertedId.toString(),
+                fotos = fotosFinales
             )
             repository.update(itemWithSyncedId)
             
