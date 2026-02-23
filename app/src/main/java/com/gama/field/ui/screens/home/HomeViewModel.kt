@@ -1,10 +1,12 @@
 package com.gama.field.ui.screens.home
 
+import android.app.Activity
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gama.field.data.repository.InventoryRepository
 import com.gama.field.data.repository.UserRepository
+import com.gama.field.data.sync.OneDriveAuthManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -49,6 +51,32 @@ class HomeViewModel(
 
     private val _syncEmpty = MutableStateFlow<Boolean?>(null)
     val syncEmpty: StateFlow<Boolean?> = _syncEmpty
+
+    // Estado de conexión con OneDrive
+    private val _isOneDriveConnected = MutableStateFlow(OneDriveAuthManager.isSignedIn())
+    val isOneDriveConnected: StateFlow<Boolean> = _isOneDriveConnected
+
+    private val _connectingOneDrive = MutableStateFlow(false)
+    val connectingOneDrive: StateFlow<Boolean> = _connectingOneDrive
+
+    /**
+     * Lanza el login interactivo de Microsoft. Solo necesario la primera vez.
+     * Después de esto, los syncs usan token silencioso automáticamente.
+     */
+    fun connectOneDrive(activity: Activity) {
+        if (_connectingOneDrive.value) return
+        viewModelScope.launch {
+            _connectingOneDrive.value = true
+            val token = OneDriveAuthManager.loginInteractive(activity)
+            _isOneDriveConnected.value = (token != null)
+            _connectingOneDrive.value = false
+        }
+    }
+
+    /** Refresca el estado de conexión (llamar al volver al foco). */
+    fun refreshOneDriveStatus() {
+        _isOneDriveConnected.value = OneDriveAuthManager.isSignedIn()
+    }
 
     fun onSyncClicked(context: Context) {
         if (_syncing.value) return

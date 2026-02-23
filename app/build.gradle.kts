@@ -46,6 +46,7 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/DEPENDENCIES"
         }
     }
 }
@@ -84,6 +85,17 @@ dependencies {
 
     // Coil para cargar imágenes (evidencia fotográfica)
     implementation("io.coil-kt:coil-compose:2.5.0")
+
+    // MSAL (Microsoft Authentication Library) - OneDrive delegated auth
+    // display-mask: solo para Microsoft Surface Duo, no necesario
+    // opentelemetry-bom: es un BOM (plataforma), incompatible con Android → excluir el BOM,
+    //   pero incluir los artefactos concretos que sí necesita MSAL en runtime
+    implementation("com.microsoft.identity.client:msal:4.9.0") {
+        exclude(group = "com.microsoft.device.display", module = "display-mask")
+        exclude(group = "io.opentelemetry", module = "opentelemetry-bom")
+    }
+    implementation("io.opentelemetry:opentelemetry-api:1.18.0")
+    implementation("io.opentelemetry:opentelemetry-context:1.18.0")
 
     // Testing
     testImplementation("junit:junit:4.13.2")

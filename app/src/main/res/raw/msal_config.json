@@ -1,9 +1,9 @@
 {
-  "client_id": "PENDIENTE_CLIENT_ID_AZURE",
+  "client_id": "ea85b9a5-3f86-4f77-972a-d3c34bfcd6d2",
   "authorization_user_agent": "DEFAULT",
-  "redirect_uri": "msauth://com.gama.field/PENDIENTE_KEY_HASH",
+  "redirect_uri": "msalea85b9a5-3f86-4f77-972a-d3c34bfcd6d2://auth",
   "broker_redirect_uri_registered": false,
-  "multiple_clouds_supported": false,
+  "account_mode": "SINGLE",
   "authorities": [
     {
       "type": "AAD",

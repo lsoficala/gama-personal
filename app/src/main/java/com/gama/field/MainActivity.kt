@@ -17,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import com.gama.field.data.database.AppDatabase
 import com.gama.field.data.repository.InventoryRepository
 import com.gama.field.data.repository.UserRepository
+import com.gama.field.data.sync.OneDriveAuthManager
 import com.gama.field.navigation.AppNavigation
 import com.gama.field.ui.screens.home.HomeViewModel
 import com.gama.field.ui.screens.inventory.InventoryViewModel
@@ -31,6 +32,9 @@ class MainActivity : ComponentActivity() {
         // Detectar si es un cold start (primera vez que se abre la app)
         val isColdStart = savedInstanceState == null
         
+        // Inicializar MSAL para OneDrive (sin bloquear el hilo principal)
+        OneDriveAuthManager.init(this)
+
         // Inicializar base de datos y repositorios
         val database = AppDatabase.getDatabase(applicationContext)
         val inventoryRepository = InventoryRepository(database.inventoryDao())

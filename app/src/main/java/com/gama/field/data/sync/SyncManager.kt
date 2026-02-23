@@ -106,28 +106,20 @@ object SyncManager {
     }
 
     /**
-     * Sube un archivo a OneDrive usando Client Credentials (app-to-app, sin login de usuario).
-     * Requiere CLIENT_SECRET y ONEDRIVE_TARGET_USER configurados en OneDriveAuthManager.kt.
+     * Sube un archivo al OneDrive del usuario autenticado vía MSAL (flujo delegado).
+     * Si no hay sesión activa, devuelve Error indicando que hay que conectar primero.
      */
     private suspend fun tryUploadToOneDrive(file: File): SyncResult {
-        if (!OneDriveAuthManager.isConfigured()) {
-            return SyncResult.Error(
-                "OneDrive no configurado. Llena CLIENT_SECRET y ONEDRIVE_TARGET_USER " +
-                "en OneDriveAuthManager.kt."
-            )
-        }
-
-        val token = OneDriveAuthManager.getAccessToken()
+        val token = OneDriveAuthManager.getTokenSilently()
             ?: return SyncResult.Error(
-                "OneDrive: no se pudo obtener token. " +
-                "Verifica CLIENT_SECRET y permisos en Azure."
+                "OneDrive: no hay sesión activa. " +
+                "Usa 'Conectar OneDrive' en la pantalla principal."
             )
 
         return try {
             val filename = file.name
             val folder = OneDriveAuthManager.ONEDRIVE_FOLDER
-            val user   = OneDriveAuthManager.ONEDRIVE_TARGET_USER
-            val uploadUrl = "https://graph.microsoft.com/v1.0/users/$user/drive/root:/$folder/$filename:/content"
+            val uploadUrl = "https://graph.microsoft.com/v1.0/me/drive/root:/$folder/$filename:/content"
             val url = java.net.URL(uploadUrl)
 
             Log.i(TAG, "Subiendo a OneDrive: $uploadUrl")

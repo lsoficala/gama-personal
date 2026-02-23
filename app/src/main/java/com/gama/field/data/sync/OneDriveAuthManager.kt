@@ -1,107 +1,148 @@
 package com.gama.field.data.sync
 
+import android.app.Activity
+import android.content.Context
 import android.util.Log
+import com.gama.field.R
+import com.microsoft.identity.client.*
+import com.microsoft.identity.client.exception.MsalException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
+import kotlin.coroutines.resume
 
 /**
- * Autenticación con Microsoft Graph usando Client Credentials (app-to-app).
- * No requiere login del usuario — las credenciales están configuradas aquí.
+ * Autenticación con Microsoft Graph usando MSAL (flujo delegado).
  *
- * PASOS PARA ACTIVAR (solo una vez en Azure Portal):
- *   1. portal.azure.com → App registrations → tu app → "Certificates & secrets"
- *      → "New client secret" → copia el valor y pégalo en CLIENT_SECRET abajo.
- *   2. "API permissions" → "Add a permission" → Microsoft Graph
- *      → "Application permissions" → busca "Files.ReadWrite.All" → Add.
- *   3. Clic en "Grant admin consent for [tu org]" (botón verde).
- *   4. En ONEDRIVE_TARGET_USER pon el email corporativo cuyo OneDrive
- *      recibirá los archivos (ej. "nicolas@tuempresa.com").
+ * CÓMO FUNCIONA:
+ *   - Primera vez: el usuario ve la pantalla de login de Microsoft (solo una vez).
+ *   - Siguientes veces: token silencioso, sin ningún popup.
+ *
+ * PENDIENTE EN AZURE PORTAL (portal.azure.com → PruebaSincApp → Authentication):
+ *   → "Add a platform" → "Mobile and desktop applications"
+ *   → URI de redirección: msalea85b9a5-3f86-4f77-972a-d3c34bfcd6d2://auth
+ *   (API permissions Files.ReadWrite ya configurado ✅)
  */
 object OneDriveAuthManager {
     private const val TAG = "OneDriveAuth"
 
-    // ── CONFIGURACIÓN ─────────────────────────────────────────────────────────
-    private const val CLIENT_ID     = "ea85b9a5-3f86-4f77-972a-d3c34bfcd6d2"
-    private const val TENANT_ID     = "ea63fe67-f0e9-46fe-8a26-5bf2080d15a1"
-    /** Crea un client secret en Azure y pégalo aquí */
-    private const val CLIENT_SECRET = "PENDIENTE_CLIENT_SECRET"
-    /** Email del usuario cuyo OneDrive recibe los archivos */
-    const val ONEDRIVE_TARGET_USER  = "PENDIENTE_EMAIL_DESTINO"
-    /** Carpeta dentro del OneDrive donde se guardan los CSV */
-    const val ONEDRIVE_FOLDER       = "GamaField"
-    // ──────────────────────────────────────────────────────────────
+    /** Carpeta dentro del OneDrive donde se guardan los archivos */
+    const val ONEDRIVE_FOLDER = "GamaField"
 
-    // Caché del token para no llamar el endpoint en cada archivo
-    @Volatile private var cachedToken: String? = null
-    @Volatile private var tokenExpiresAt: Long = 0L
+    private val SCOPES = listOf("Files.ReadWrite")
+
+    @Volatile
+    private var msalApp: ISingleAccountPublicClientApplication? = null
 
     /**
-     * Devuelve un token válido. Si el cacheado sigue vigente lo reutiliza;
-     * si no, pide uno nuevo al endpoint de Azure.
+     * Inicializa MSAL de forma asíncrona. Llamar en MainActivity.onCreate().
+     * Es seguro llamarlo múltiples veces.
      */
-    suspend fun getAccessToken(): String? = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        if (cachedToken != null && now < tokenExpiresAt) {
-            return@withContext cachedToken
-        }
-
-        if (CLIENT_SECRET == "PENDIENTE_CLIENT_SECRET") {
-            Log.e(TAG, "CLIENT_SECRET no configurado en OneDriveAuthManager.kt")
-            return@withContext null
-        }
-        if (ONEDRIVE_TARGET_USER == "PENDIENTE_EMAIL_DESTINO") {
-            Log.e(TAG, "ONEDRIVE_TARGET_USER no configurado en OneDriveAuthManager.kt")
-            return@withContext null
-        }
-
-        return@withContext try {
-            val tokenUrl = "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token"
-            val body = listOf(
-                "grant_type"    to "client_credentials",
-                "client_id"     to CLIENT_ID,
-                "client_secret" to CLIENT_SECRET,
-                "scope"         to "https://graph.microsoft.com/.default"
-            ).joinToString("&") { (k, v) ->
-                "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}"
-            }
-
-            val conn = (URL(tokenUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            }
-            OutputStreamWriter(conn.outputStream).use { it.write(body) }
-
-            val responseCode = conn.responseCode
-            val responseBody = if (responseCode in 200..299)
-                conn.inputStream.bufferedReader().readText()
-            else
-                conn.errorStream?.bufferedReader()?.readText() ?: ""
-
-            if (responseCode in 200..299) {
-                val json = JSONObject(responseBody)
-                val token = json.getString("access_token")
-                val expiresIn = json.optLong("expires_in", 3600L)
-                cachedToken = token
-                tokenExpiresAt = now + (expiresIn - 120) * 1000 // -2 min de margen
-                Log.i(TAG, "Token obtenido correctamente (expira en ${expiresIn}s)")
-                token
-            } else {
-                Log.e(TAG, "Error obteniendo token ($responseCode): $responseBody")
-                null
-            }
+    fun init(context: Context) {
+        if (msalApp != null) return
+        try {
+            PublicClientApplication.createSingleAccountPublicClientApplication(
+                context.applicationContext,
+                R.raw.msal_config,
+                object : IPublicClientApplication.ISingleAccountApplicationCreatedListener {
+                    override fun onCreated(app: ISingleAccountPublicClientApplication) {
+                        msalApp = app
+                        Log.i(TAG, "MSAL inicializado. Sesión activa: ${isSignedIn()}")
+                    }
+                    override fun onError(e: MsalException) {
+                        Log.e(TAG, "Error al inicializar MSAL", e)
+                    }
+                }
+            )
         } catch (e: Exception) {
-            Log.e(TAG, "Excepción al obtener token", e)
+            Log.e(TAG, "Excepción al inicializar MSAL", e)
+        }
+    }
+
+    /**
+     * true si ya hay sesión guardada — el token se obtiene en silencio,
+     * sin mostrar ningún popup al usuario.
+     */
+    fun isSignedIn(): Boolean = try {
+        msalApp?.currentAccount?.currentAccount != null
+    } catch (e: Exception) {
+        false
+    }
+
+    /**
+     * Obtiene token en silencio (sin UI). Devuelve null si no hay sesión activa.
+     * Llamar desde Dispatchers.IO.
+     */
+    suspend fun getTokenSilently(): String? = withContext(Dispatchers.IO) {
+        val app = msalApp ?: run {
+            Log.w(TAG, "MSAL no inicializado todavía")
+            return@withContext null
+        }
+        return@withContext try {
+            val account = app.currentAccount?.currentAccount
+                ?: return@withContext null.also {
+                    Log.w(TAG, "Sin sesión activa. Conectar OneDrive primero.")
+                }
+            val result = app.acquireTokenSilent(
+                AcquireTokenSilentParameters.Builder()
+                    .fromAuthority(account.authority)
+                    .withScopes(SCOPES)
+                    .forAccount(account)
+                    .build()
+            )
+            Log.i(TAG, "Token silencioso para: ${account.username}")
+            result?.accessToken
+        } catch (e: MsalException) {
+            Log.w(TAG, "Token silencioso falló (${e.errorCode}): ${e.message}")
+            null
+        } catch (e: Exception) {
+            Log.w(TAG, "Excepción token silencioso", e)
             null
         }
     }
 
-    fun isConfigured(): Boolean =
-        CLIENT_SECRET != "PENDIENTE_CLIENT_SECRET" &&
-        ONEDRIVE_TARGET_USER != "PENDIENTE_EMAIL_DESTINO"
+    /**
+     * Abre la pantalla de login de Microsoft. Solo la primera vez.
+     * Llamar desde el hilo principal (Dispatchers.Main) con un Activity activo.
+     */
+    suspend fun loginInteractive(activity: Activity): String? =
+        suspendCancellableCoroutine { cont ->
+            val app = msalApp ?: run {
+                Log.e(TAG, "MSAL no inicializado para login interactivo")
+                cont.resume(null)
+                return@suspendCancellableCoroutine
+            }
+            app.acquireToken(
+                AcquireTokenParameters.Builder()
+                    .startAuthorizationFromActivity(activity)
+                    .withScopes(SCOPES)
+                    .withCallback(object : AuthenticationCallback {
+                        override fun onSuccess(result: IAuthenticationResult) {
+                            Log.i(TAG, "Login exitoso: ${result.account.username}")
+                            cont.resume(result.accessToken)
+                        }
+                        override fun onError(e: MsalException) {
+                            Log.e(TAG, "Error login Microsoft: ${e.message}")
+                            cont.resume(null)
+                        }
+                        override fun onCancel() {
+                            Log.i(TAG, "Login cancelado por el usuario")
+                            cont.resume(null)
+                        }
+                    })
+                    .build()
+            )
+        }
+
+    /** Cierra la sesión de Microsoft. */
+    fun signOut() {
+        try {
+            msalApp?.signOut(object : ISingleAccountPublicClientApplication.SignOutCallback {
+                override fun onSignOut() { Log.i(TAG, "Sesión cerrada") }
+                override fun onError(e: MsalException) { Log.e(TAG, "Error signOut", e) }
+            })
+        } catch (e: Exception) {
+            Log.e(TAG, "Excepción signOut", e)
+        }
+    }
 }

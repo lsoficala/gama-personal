@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gama.field.ui.components.ActionCard
+import androidx.activity.ComponentActivity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,6 +35,8 @@ fun HomeScreen(
     val syncResult by viewModel.syncResult.collectAsState()
     val syncSuccess by viewModel.syncSuccess.collectAsState()
     val syncEmpty by viewModel.syncEmpty.collectAsState()
+    val isOneDriveConnected by viewModel.isOneDriveConnected.collectAsState()
+    val connectingOneDrive by viewModel.connectingOneDrive.collectAsState()
 
     val scrollState = rememberScrollState()
     val ctx = LocalContext.current
@@ -130,6 +133,56 @@ fun HomeScreen(
             )
 
             Spacer(modifier = Modifier.height(24.dp))
+
+            // ── Estado conexión OneDrive ───────────────────────────────────────
+            if (!isOneDriveConnected) {
+                OutlinedButton(
+                    onClick = {
+                        val activity = ctx as? ComponentActivity
+                        activity?.let { viewModel.connectOneDrive(it) }
+                    },
+                    enabled = !connectingOneDrive,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (connectingOneDrive) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Conectando con Microsoft...")
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.CloudOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Conectar OneDrive (primera vez)")
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CloudDone,
+                        contentDescription = null,
+                        tint = androidx.compose.ui.graphics.Color(0xFF2E7D32),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "OneDrive conectado",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.ui.graphics.Color(0xFF2E7D32)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            // ─────────────────────────────────────────────────────────────────
 
             // Feedback de sincronización
             syncEmpty?.let {
