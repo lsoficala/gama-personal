@@ -26,6 +26,7 @@ data class InventoryFormState(
     val altitud: String = "",
     val material: String = "",
     val observaciones: String = "",
+    val fotos: List<String> = emptyList(),
     val errors: Map<String, String> = emptyMap()
 )
 
@@ -64,6 +65,18 @@ class InventoryViewModel(
         }
     }
     
+    fun addFoto(uri: String) {
+        val currentFotos = _formState.value.fotos.toMutableList()
+        currentFotos.add(uri)
+        _formState.value = _formState.value.copy(fotos = currentFotos)
+    }
+
+    fun removeFoto(uri: String) {
+        val currentFotos = _formState.value.fotos.toMutableList()
+        currentFotos.remove(uri)
+        _formState.value = _formState.value.copy(fotos = currentFotos)
+    }
+
     fun saveInventory() {
         val state = _formState.value
         val errors = mutableMapOf<String, String>()
@@ -96,7 +109,8 @@ class InventoryViewModel(
                 longitud = state.longitud,
                 altitud = state.altitud,
                 material = state.material,
-                observaciones = state.observaciones
+                observaciones = state.observaciones,
+                fotos = state.fotos
             )
             val insertedId = repository.insert(itemToInsert)
             

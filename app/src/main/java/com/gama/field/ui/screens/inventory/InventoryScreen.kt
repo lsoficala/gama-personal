@@ -1,26 +1,44 @@
 package com.gama.field.ui.screens.inventory
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.location.LocationListener
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.gama.field.ui.components.AppTextField
+import com.gama.field.utils.createImageFile
+import com.gama.field.utils.getUriForFile
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,12 +55,73 @@ fun InventoryScreen(
     val scrollState = rememberScrollState()
     val context = LocalContext.current
     var locationCaptured by remember { mutableStateOf(false) }
+    var currentPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var showNameDialog by remember { mutableStateOf(false) }
+    var currentPhotoName by remember { mutableStateOf("") }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success) {
+            showNameDialog = true
+        } else {
+            currentPhotoUri = null
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val photoFile = context.createImageFile()
+            val uri = context.getUriForFile(photoFile)
+            currentPhotoUri = uri
+            cameraLauncher.launch(uri)
+        }
+    }
     
     LaunchedEffect(saveSuccess) {
         if (saveSuccess) {
             onNavigateBack()
             viewModel.resetSaveSuccess()
         }
+    }
+
+    if (showNameDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showNameDialog = false
+                currentPhotoUri = null
+                currentPhotoName = ""
+            },
+            title = { Text("Nombre de la foto") },
+            text = {
+                OutlinedTextField(
+                    value = currentPhotoName,
+                    onValueChange = { currentPhotoName = it },
+                    label = { Text("Ingrese un nombre") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    currentPhotoUri?.let { uri ->
+                        val name = currentPhotoName.ifBlank { "Foto ${System.currentTimeMillis()}" }
+                        viewModel.addFoto("$name|$uri")
+                    }
+                    showNameDialog = false
+                    currentPhotoName = ""
+                    currentPhotoUri = null
+                }) { Text("Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showNameDialog = false
+                    currentPhotoUri = null
+                    currentPhotoName = ""
+                }) { Text("Cancelar") }
+            }
+        )
     }
 
     // Auto-save on exit if form is not empty
@@ -270,7 +349,84 @@ fun InventoryScreen(
                 singleLine = false,
                 maxLines = 3
             )
-            
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = "Evidencia Fotográfica",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = {
+                    val permissionGranted = ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (permissionGranted) {
+                        val photoFile = context.createImageFile()
+                        val uri = context.getUriForFile(photoFile)
+                        currentPhotoUri = uri
+                        cameraLauncher.launch(uri)
+                    } else {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.CameraAlt, contentDescription = "Tomar Foto")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Tomar Foto")
+            }
+
+            if (formState.fotos.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(formState.fotos) { photoData ->
+                        val parts = photoData.split("|", limit = 2)
+                        val name = parts.getOrNull(0) ?: "Foto"
+                        val uriString = parts.getOrNull(1) ?: photoData
+                        Box(
+                            modifier = Modifier
+                                .size(120.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                        ) {
+                            AsyncImage(
+                                model = uriString,
+                                contentDescription = name,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                            IconButton(
+                                onClick = { viewModel.removeFoto(photoData) },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "Eliminar",
+                                    tint = Color.White
+                                )
+                            }
+                            Text(
+                                text = name,
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .background(Color.Black.copy(alpha = 0.5f))
+                                    .padding(4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(32.dp))
             
             val scope = rememberCoroutineScope()
