@@ -1,18 +1,42 @@
+# Gradle cache
 .gradle/
+.gradle_temp/
+
+# Android Studio / IntelliJ
 .idea/
 *.iml
 .DS_Store
-/build
-/captures
+
+# Build outputs
+/build/
+/app/build/
+/captures/
 .externalNativeBuild
 .cxx
 local.properties
+
+# Android artifacts
 *.apk
 *.aab
 *.ap_
 *.dex
 *.class
+
+# Binaries
 bin/
 gen/
 out/
 proguard/
+
+# Temporary Logs and Dumps
+*.log
+logcat_*.txt
+window_dump.xml
+tmp_insert.sql
+
+# Large Assets/SDK (Should be outside project)
+AndroidSDK/
+gradle-*.zip
+
+# VS Code environment
+.vscode/

@@ -1,6 +1,11 @@
 package com.gama.field
 
 import android.os.Bundle
+import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -36,6 +41,8 @@ class MainActivity : ComponentActivity() {
         val inventoryViewModel = InventoryViewModel(inventoryRepository)
         val usersViewModel = UsersViewModel(userRepository)
         
+        // Quitamos la lógica de acceso directo anclado que generaba múltiples íconos
+
         setContent {
             GamaFieldTheme {
                 Surface(

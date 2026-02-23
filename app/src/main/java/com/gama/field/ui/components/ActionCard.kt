@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -19,13 +20,16 @@ fun ActionCard(
     modifier: Modifier = Modifier,
     backgroundColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface,
     iconColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary
+    ,
+    enabled: Boolean = true
 ) {
+    val cardModifier = if (enabled) modifier.fillMaxWidth().clickable { onClick() } else modifier.fillMaxWidth()
+
     ElevatedCard(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = cardModifier,
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = backgroundColor)
+        colors = CardDefaults.elevatedCardColors(containerColor = if (enabled) backgroundColor else backgroundColor.copy(alpha = 0.5f))
     ) {
         Column(
             modifier = Modifier.padding(20.dp)

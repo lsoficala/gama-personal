@@ -20,7 +20,9 @@ data class InventoryItem(
     val descripcion: String,
     val latitud: String,
     val longitud: String,
+    val altitud: String = "",
     val material: String,
     val observaciones: String,
+    val estado: String = "PENDIENTE",
     val createdAt: Long = System.currentTimeMillis()
 )
