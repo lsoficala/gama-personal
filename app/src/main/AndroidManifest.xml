@@ -40,20 +40,6 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- MSAL: necesaria para el flujo de login de Microsoft/OneDrive -->
-        <activity
-            android:name="com.microsoft.identity.client.BrowserTabActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="msalea85b9a5-3f86-4f77-972a-d3c34bfcd6d2"
-                    android:host="auth" />
-            </intent-filter>
-        </activity>
-
     </application>
 
 </manifest>

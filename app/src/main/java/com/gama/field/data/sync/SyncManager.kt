@@ -19,8 +19,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * SyncManager: generates CSV files and attempts upload to OneDrive first, then
- * Google Drive as fallback.
+ * SyncManager: genera archivos CSV y los sube al backend configurado.
  */
 object SyncManager {
     private const val TAG = "SyncManager"
@@ -64,31 +63,16 @@ object SyncManager {
             
             // 3. Sincronizar Inventario
             if (inventoryFile != null) {
-                // Prioridad: OneDrive (MSAL) → Google Drive (contingencia, necesita config)
-                val invOneDrive = tryUploadToOneDrive(inventoryFile)
-                if (invOneDrive !is SyncResult.Success) {
-                    if (configLoaded) {
-                        Log.w(TAG, "OneDrive falló para inventario, intentando Google Drive")
-                        val invGDrive = tryUploadToGoogleDrive(inventoryFile)
-                        if (invGDrive is SyncResult.Error) return@withContext invGDrive
-                    } else {
-                        return@withContext invOneDrive
-                    }
-                }
+                if (!configLoaded) return@withContext SyncResult.Error("Configuración de servidor no disponible")
+                val invResult = tryUploadToGoogleDrive(inventoryFile)
+                if (invResult is SyncResult.Error) return@withContext invResult
             }
 
             // 4. Sincronizar Usuarios
             if (usersFile != null) {
-                val userOneDrive = tryUploadToOneDrive(usersFile)
-                if (userOneDrive !is SyncResult.Success) {
-                    if (configLoaded) {
-                        Log.w(TAG, "OneDrive falló para usuarios, intentando Google Drive")
-                        val userGDrive = tryUploadToGoogleDrive(usersFile)
-                        if (userGDrive is SyncResult.Error) return@withContext userGDrive
-                    } else {
-                        return@withContext userOneDrive
-                    }
-                }
+                if (!configLoaded) return@withContext SyncResult.Error("Configuración de servidor no disponible")
+                val userResult = tryUploadToGoogleDrive(usersFile)
+                if (userResult is SyncResult.Error) return@withContext userResult
             }
             
             // 5. Limpieza Post-Sincronización Exitosa
@@ -102,52 +86,6 @@ object SyncManager {
         } catch (e: Exception) {
             Log.e(TAG, "Error crítico en exportAndSync", e)
             SyncResult.Error(e.message ?: "Error desconocido")
-        }
-    }
-
-    /**
-     * Sube un archivo al OneDrive del usuario autenticado vía MSAL (flujo delegado).
-     * Si no hay sesión activa, devuelve Error indicando que hay que conectar primero.
-     */
-    private suspend fun tryUploadToOneDrive(file: File): SyncResult {
-        val token = OneDriveAuthManager.getTokenSilently()
-            ?: return SyncResult.Error(
-                "OneDrive: no hay sesión activa. " +
-                "Usa 'Conectar OneDrive' en la pantalla principal."
-            )
-
-        return try {
-            val filename = file.name
-            val folder = OneDriveAuthManager.ONEDRIVE_FOLDER
-            val uploadUrl = "https://graph.microsoft.com/v1.0/me/drive/root:/$folder/$filename:/content"
-            val url = java.net.URL(uploadUrl)
-
-            Log.i(TAG, "Subiendo a OneDrive: $uploadUrl")
-
-            val connection = url.openConnection() as java.net.HttpURLConnection
-            connection.requestMethod = "PUT"
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "text/csv")
-            connection.setRequestProperty("Authorization", "Bearer $token")
-
-            file.inputStream().use { input ->
-                connection.outputStream.use { output ->
-                    input.copyTo(output)
-                }
-            }
-
-            val responseCode = connection.responseCode
-            Log.d(TAG, "OneDrive Response Code: $responseCode")
-
-            if (responseCode in 200..299) {
-                SyncResult.Success
-            } else {
-                val errorMsg = connection.errorStream?.bufferedReader()?.use { it.readText() } ?: "Error OneDrive"
-                SyncResult.Error("OneDrive ($responseCode): ${stripHtml(errorMsg).take(100)}")
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error OneDrive: ${file.name}", e)
-            SyncResult.Error("OneDrive no disponible: ${e.message}")
         }
     }
 

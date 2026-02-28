@@ -4,19 +4,8 @@ import android.content.Context
 
 object ConfigManager {
     private const val PREFS = "gama_config"
-    private const val KEY_ONEDRIVE_TOKEN = "onedrive_token"
     private const val KEY_GDRIVE_TOKEN = "gdrive_token"
     private const val KEY_PREFERRED = "preferred_provider"
-
-    fun saveOneDriveToken(context: Context, token: String) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.edit().putString(KEY_ONEDRIVE_TOKEN, token).apply()
-    }
-
-    fun getOneDriveToken(context: Context): String? {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_ONEDRIVE_TOKEN, null)
-    }
 
     fun saveGoogleDriveToken(context: Context, token: String) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
