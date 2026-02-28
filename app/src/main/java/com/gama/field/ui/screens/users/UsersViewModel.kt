@@ -31,6 +31,10 @@ class UsersViewModel(
     private val _saveSuccess = MutableStateFlow(false)
     val saveSuccess: StateFlow<Boolean> = _saveSuccess
     
+    fun clearForm() {
+        _formState.value = UserFormState()
+    }
+
     fun updateField(field: String, value: String) {
         _formState.value = when (field) {
             "codigoUsuario" -> _formState.value.copy(codigoUsuario = value)
@@ -81,6 +85,7 @@ class UsersViewModel(
                 observaciones = state.observaciones
             )
             repository.insert(user)
+            clearForm()
             _saveSuccess.value = true
         }
     }

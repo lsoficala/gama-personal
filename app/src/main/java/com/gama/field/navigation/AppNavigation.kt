@@ -1,6 +1,8 @@
 package com.gama.field.navigation
 
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -22,7 +24,8 @@ fun AppNavigation(
 ) {
     NavHost(
         navController = navController,
-        startDestination = if (showSplash) Screen.Splash.route else Screen.Home.route
+        startDestination = if (showSplash) Screen.Splash.route else Screen.Home.route,
+        modifier = Modifier.fillMaxSize()
     ) {
         composable(Screen.Splash.route) {
             SplashScreen(

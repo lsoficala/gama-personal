@@ -20,7 +20,10 @@ data class InventoryItem(
     val descripcion: String,
     val latitud: String,
     val longitud: String,
+    val altitud: String = "",
     val material: String,
     val observaciones: String,
+    val estado: String = "PENDIENTE",
+    val fotos: List<String> = emptyList(), // URIs de evidencia fotográfica
     val createdAt: Long = System.currentTimeMillis()
 )

@@ -32,7 +32,18 @@ fun UsersScreen(
         }
     }
 
+    // Auto-save on exit if form is not empty
+    DisposableEffect(Unit) {
+        onDispose {
+            val state = viewModel.formState.value
+            if (state.codigoUsuario.isNotBlank() || state.direccion.isNotBlank() || state.contador.isNotBlank()) {
+                viewModel.saveUser()
+            }
+        }
+    }
+
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text("Usuarios") },
@@ -51,8 +62,9 @@ fun UsersScreen(
     ) { paddingValues ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
                 .padding(paddingValues)
+                .fillMaxSize()
+                .imePadding()
                 .verticalScroll(scrollState)
                 .padding(24.dp)
         ) {
@@ -68,13 +80,14 @@ fun UsersScreen(
                 value = formState.codigoUsuario,
                 onValueChange = { viewModel.updateField("codigoUsuario", it) },
                 label = "Código Usuario",
-                error = formState.errors["codigoUsuario"]
+                error = formState.errors["codigoUsuario"],
+                enabled = true
             )
-            
             AppTextField(
                 value = formState.direccion,
                 onValueChange = { viewModel.updateField("direccion", it) },
-                label = "Dirección"
+                label = "Dirección",
+                enabled = true
             )
             
             Row(
@@ -85,14 +98,15 @@ fun UsersScreen(
                     value = formState.contador,
                     onValueChange = { viewModel.updateField("contador", it) },
                     label = "Contador / Serie",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    enabled = true
                 )
-                
                 AppTextField(
                     value = formState.marca,
                     onValueChange = { viewModel.updateField("marca", it) },
                     label = "Marca",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    enabled = true
                 )
             }
             

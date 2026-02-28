@@ -1,5 +1,6 @@
 package com.gama.field.ui.screens.home
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gama.field.data.repository.InventoryRepository
@@ -37,7 +38,52 @@ class HomeViewModel(
         }
     }
     
-    fun onSyncClicked() {
-        // Implementación futura para sincronización
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing
+
+    private val _syncResult = MutableStateFlow<String?>(null)
+    val syncResult: StateFlow<String?> = _syncResult
+
+    private val _syncSuccess = MutableStateFlow<Boolean?>(null)
+    val syncSuccess: StateFlow<Boolean?> = _syncSuccess
+
+    private val _syncEmpty = MutableStateFlow<Boolean?>(null)
+    val syncEmpty: StateFlow<Boolean?> = _syncEmpty
+
+    fun onSyncClicked(context: Context) {
+        if (_syncing.value) return
+        
+        viewModelScope.launch {
+            _syncing.value = true
+            _syncResult.value = null
+            _syncSuccess.value = null
+            _syncEmpty.value = null
+            
+            val result = com.gama.field.data.sync.SyncManager.exportAndSync(
+                context = context,
+                inventoryRepo = inventoryRepository,
+                userRepo = userRepository
+            )
+            
+            when (result) {
+                is com.gama.field.data.sync.SyncResult.Success -> {
+                    _syncSuccess.value = true
+                }
+                is com.gama.field.data.sync.SyncResult.Empty -> {
+                    _syncEmpty.value = true
+                }
+                is com.gama.field.data.sync.SyncResult.Error -> {
+                    _syncSuccess.value = false
+                    _syncResult.value = result.message
+                }
+            }
+            _syncing.value = false
+        }
+    }
+
+    fun resetSyncResult() {
+        _syncResult.value = null
+        _syncSuccess.value = null
+        _syncEmpty.value = null
     }
 }

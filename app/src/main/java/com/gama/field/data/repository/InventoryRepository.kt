@@ -19,6 +19,10 @@ class InventoryRepository(private val inventoryDao: InventoryDao) {
     suspend fun delete(item: InventoryItem) {
         inventoryDao.deleteInventory(item)
     }
+
+    suspend fun deleteAll() {
+        inventoryDao.deleteAll()
+    }
     
     suspend fun getById(id: Long): InventoryItem? {
         return inventoryDao.getInventoryById(id)

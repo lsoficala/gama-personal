@@ -19,6 +19,10 @@ class UserRepository(private val userDao: UserDao) {
     suspend fun delete(user: User) {
         userDao.deleteUser(user)
     }
+
+    suspend fun deleteAll() {
+        userDao.deleteAll()
+    }
     
     suspend fun getById(id: Long): User? {
         return userDao.getUserById(id)
