@@ -109,7 +109,14 @@ fun UsersScreen(
                     enabled = true
                 )
             }
-            
+
+            AppTextField(
+                value = formState.codigoNodo,
+                onValueChange = { viewModel.updateField("codigoNodo", it) },
+                label = "Código Nodo",
+                enabled = true
+            )
+
             RadioButtonGroup(
                 label = "Acometida",
                 options = listOf("M", "T", "B"),

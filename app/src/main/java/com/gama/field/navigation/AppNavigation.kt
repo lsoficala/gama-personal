@@ -2,7 +2,10 @@ package com.gama.field.navigation
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import com.gama.field.ui.screens.records.RecordsScreen
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -71,8 +74,13 @@ fun AppNavigation(
         }
         
         composable(Screen.Records.route) {
-            // Placeholder para la pantalla de registros
-            // Puedes implementarla más adelante
+            val inventoryItems by inventoryViewModel.allInventory.collectAsState()
+            val users by usersViewModel.allUsers.collectAsState()
+            RecordsScreen(
+                inventoryItems = inventoryItems,
+                users = users,
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
     }
 }

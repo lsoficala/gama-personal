@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.gama.field.data.model.User
 import com.gama.field.data.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class UserFormState(
@@ -13,6 +15,7 @@ data class UserFormState(
     val direccion: String = "",
     val contador: String = "",
     val marca: String = "",
+    val codigoNodo: String = "",
     val acometida: String = "", // M, T, B
     val fases: List<String> = emptyList(), // A, B, C, N
     val carga: String = "",
@@ -27,7 +30,10 @@ class UsersViewModel(
     
     private val _formState = MutableStateFlow(UserFormState())
     val formState: StateFlow<UserFormState> = _formState
-    
+
+    val allUsers = repository.allUsers
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _saveSuccess = MutableStateFlow(false)
     val saveSuccess: StateFlow<Boolean> = _saveSuccess
     
@@ -42,6 +48,7 @@ class UsersViewModel(
             "contador" -> _formState.value.copy(contador = value)
             "marca" -> _formState.value.copy(marca = value)
             "acometida" -> _formState.value.copy(acometida = value)
+            "codigoNodo" -> _formState.value.copy(codigoNodo = value)
             "carga" -> _formState.value.copy(carga = value)
             "tipoServicio" -> _formState.value.copy(tipoServicio = value)
             "observaciones" -> _formState.value.copy(observaciones = value)
@@ -78,6 +85,7 @@ class UsersViewModel(
                 direccion = state.direccion,
                 contador = state.contador,
                 marca = state.marca,
+                codigoNodo = state.codigoNodo,
                 acometida = state.acometida,
                 fases = state.fases,
                 carga = state.carga,

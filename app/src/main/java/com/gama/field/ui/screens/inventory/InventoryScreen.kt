@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.gama.field.ui.components.AppDropdown
 import com.gama.field.ui.components.AppTextField
 import com.gama.field.utils.createImageFile
 import com.gama.field.utils.getUriForFile
@@ -298,12 +299,22 @@ fun InventoryScreen(
                 error = formState.errors["estructura"]
             )
             
-            AppTextField(
+            AppDropdown(
                 value = formState.descripcion,
                 onValueChange = { viewModel.updateField("descripcion", it) },
-                label = "Descripción",
-                singleLine = false,
-                maxLines = 3
+                label = "Descripción (Tipo de elemento)",
+                options = listOf(
+                    "Apoyo", "Barraje", "Juego cortacircuitos", "Juego cuchillas",
+                    "Juego pararrayos", "Pararrayo", "Proteccion_BT", "Reconectador",
+                    "Seccionador", "Transformador de Distribución", "Vano de red",
+                    "SPT", "Palomilla", "Caja Acometidas"
+                )
+            )
+
+            AppTextField(
+                value = formState.cantidad,
+                onValueChange = { viewModel.updateField("cantidad", it) },
+                label = "Cantidad (Unidad / Longitud / Vano/Fase)"
             )
             
             Row(
@@ -331,17 +342,209 @@ fun InventoryScreen(
             AppTextField(
                 value = formState.altitud,
                 onValueChange = {},
-                label = "Altitud",
+                label = "Altitud Inicio",
                 keyboardType = KeyboardType.Decimal,
                 enabled = false
             )
 
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "GPS Punto Final (opcional)",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AppTextField(
+                    value = formState.latitudFin,
+                    onValueChange = { viewModel.updateField("latitudFin", it) },
+                    label = "Latitud Fin",
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1f)
+                )
+                AppTextField(
+                    value = formState.longitudFin,
+                    onValueChange = { viewModel.updateField("longitudFin", it) },
+                    label = "Longitud Fin",
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
             AppTextField(
+                value = formState.altitudFin,
+                onValueChange = { viewModel.updateField("altitudFin", it) },
+                label = "Altitud Fin",
+                keyboardType = KeyboardType.Decimal
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AppDropdown(
                 value = formState.material,
                 onValueChange = { viewModel.updateField("material", it) },
-                label = "Material"
+                label = "Material",
+                options = listOf(
+                    "ALUMINIO", "COBRE", "ACERO", "VIDRIO",
+                    "CONCRETO", "MADERA", "FIBRA DE VIDRIO", "METALICO"
+                )
             )
-            
+
+            AppDropdown(
+                value = formState.fasesAlimentacion,
+                onValueChange = { viewModel.updateField("fasesAlimentacion", it) },
+                label = "Fases de Alimentación",
+                options = listOf(
+                    "A", "B", "AB", "C", "AC", "BC", "ABC",
+                    "AN", "BN", "ABN", "CN", "ACN", "BCN", "ABCN"
+                )
+            )
+
+            val calibreOptions = listOf(
+                "14 AWG", "12 AWG", "10 AWG", "8 AWG", "6 AWG", "4 AWG",
+                "2 AWG", "1 AWG", "1/0 AWG", "2/0 AWG", "3/0 AWG", "4/0 AWG",
+                "6/0 AWG", "180 kcmil", "250 kcmil", "266 kcmil", "300 kcmil",
+                "336 kcmil", "350 kcmil", "397 kcmil", "400 kcmil", "477 kcmil",
+                "500 kcmil", "600 kcmil", "605 kcmil", "750 kcmil", "795 kcmil"
+            )
+
+            Text(
+                text = "Calibre Conductores",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppDropdown(
+                    value = formState.calibreConductorR,
+                    onValueChange = { viewModel.updateField("calibreConductorR", it) },
+                    label = "R",
+                    options = calibreOptions,
+                    modifier = Modifier.weight(1f)
+                )
+                AppDropdown(
+                    value = formState.calibreConductorS,
+                    onValueChange = { viewModel.updateField("calibreConductorS", it) },
+                    label = "S",
+                    options = calibreOptions,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppDropdown(
+                    value = formState.calibreConductorT,
+                    onValueChange = { viewModel.updateField("calibreConductorT", it) },
+                    label = "T",
+                    options = calibreOptions,
+                    modifier = Modifier.weight(1f)
+                )
+                AppDropdown(
+                    value = formState.calibreConductorN,
+                    onValueChange = { viewModel.updateField("calibreConductorN", it) },
+                    label = "N",
+                    options = calibreOptions,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            AppDropdown(
+                value = formState.tipoConductor,
+                onValueChange = { viewModel.updateField("tipoConductor", it) },
+                label = "Tipo de Conductor",
+                options = listOf("AAAC", "ACAR", "ACSR", "CUAS", "CUDS", "CUTS", "EPR", "semiaislado")
+            )
+
+            AppDropdown(
+                value = formState.sistemaPuestaATierra,
+                onValueChange = { viewModel.updateField("sistemaPuestaATierra", it) },
+                label = "Sistema de Puesta a Tierra",
+                options = listOf("SI", "NO")
+            )
+
+            AppDropdown(
+                value = formState.senalizacionSeguridad,
+                onValueChange = { viewModel.updateField("senalizacionSeguridad", it) },
+                label = "Señalización de Seguridad",
+                options = listOf("SI", "NO")
+            )
+
+            AppDropdown(
+                value = formState.alturaApoyo,
+                onValueChange = { viewModel.updateField("alturaApoyo", it) },
+                label = "Altura Apoyo (mts)",
+                options = listOf("8", "10", "12", "14")
+            )
+
+            AppDropdown(
+                value = formState.resistenciaRuptura,
+                onValueChange = { viewModel.updateField("resistenciaRuptura", it) },
+                label = "Resistencia Ruptura (kg-fuerza)",
+                options = listOf("510", "750", "1050", "1350", "2000", "2500")
+            )
+
+            AppDropdown(
+                value = formState.funcionEstructura,
+                onValueChange = { viewModel.updateField("funcionEstructura", it) },
+                label = "Función de Estructura",
+                options = listOf("RETENCION", "SUSPENSION")
+            )
+
+            AppDropdown(
+                value = formState.tipoConexion,
+                onValueChange = { viewModel.updateField("tipoConexion", it) },
+                label = "Tipo de Conexión",
+                options = listOf("MONOFASICO", "BIFASICO", "TRIFASICO")
+            )
+
+            AppTextField(
+                value = formState.serieEquipos,
+                onValueChange = { viewModel.updateField("serieEquipos", it) },
+                label = "Serie Equipos"
+            )
+
+            AppDropdown(
+                value = formState.marca,
+                onValueChange = { viewModel.updateField("marca", it) },
+                label = "Marca (Transformador)",
+                options = listOf(
+                    "ABB", "ABB-TPL", "AEG", "ALSTHOM", "ANDINA", "AREVA", "ARM",
+                    "ARTECHE", "ASEA", "AWA", "BALTEAU", "BBC", "BOWTHORPE.EMP",
+                    "CDM", "CEM", "COELME", "COOPER POWER SYSTEMS", "CYBECTEC",
+                    "DISICO", "EDEC", "ELSTER", "ENERCELL", "ENSICOM", "FBM",
+                    "FYR", "GAMS", "GENERAL ELECTRIC", "GENERICA", "MAGNETRON"
+                )
+            )
+
+            AppDropdown(
+                value = formState.capacidadNominal,
+                onValueChange = { viewModel.updateField("capacidadNominal", it) },
+                label = "Capacidad Nominal (KVA)",
+                options = listOf(
+                    "5", "7.5", "10", "15", "20", "25", "30", "37.5",
+                    "45", "50", "75", "112.5", "150", "225", "250",
+                    "300", "400", "500", "630", "1000"
+                )
+            )
+
+            AppDropdown(
+                value = formState.ubicacionMontaje,
+                onValueChange = { viewModel.updateField("ubicacionMontaje", it) },
+                label = "Ubicación de Montaje del Transformador",
+                options = listOf("Aéreo", "Pedestal", "Subestación")
+            )
+
             AppTextField(
                 value = formState.observaciones,
                 onValueChange = { viewModel.updateField("observaciones", it) },
