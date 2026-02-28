@@ -19,6 +19,7 @@ data class User(
     val carga: String,
     val tipoServicio: String, // R, C, I
     val observaciones: String,
+    val codigoNodo: String = "",
     val estado: String = "PENDIENTE",
     val createdAt: Long = System.currentTimeMillis()
 )

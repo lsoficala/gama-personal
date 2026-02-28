@@ -7,7 +7,9 @@ import com.gama.field.data.model.InventoryItem
 import com.gama.field.data.repository.InventoryRepository
 import com.gama.field.utils.renamePhotosForRecord
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -38,6 +40,9 @@ class InventoryViewModel(
     
     private val _formState = MutableStateFlow(InventoryFormState())
     val formState: StateFlow<InventoryFormState> = _formState
+
+    val allInventory = repository.allInventory
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     
     private val _saveSuccess = MutableStateFlow(false)
     val saveSuccess: StateFlow<Boolean> = _saveSuccess

@@ -52,7 +52,7 @@ object CsvGenerator {
         val filename = "USUARIOS-$deviceId.csv"
         val file = safeFile(context, filename)
         FileOutputStream(file, false).bufferedWriter().use { out ->
-            out.write("id;codigoUsuario;direccion;contador;marca;acometida;fases;carga;tipoServicio;observaciones;createdAt")
+            out.write("id;codigoUsuario;direccion;contador;marca;codigoNodo;acometida;fases;carga;tipoServicio;observaciones;createdAt")
             out.newLine()
             users.forEach { u ->
                 val fases = u.fases.joinToString(separator = ",")
@@ -62,6 +62,7 @@ object CsvGenerator {
                     u.direccion,
                     u.contador,
                     u.marca,
+                    u.codigoNodo,
                     u.acometida,
                     fases,
                     u.carga,
