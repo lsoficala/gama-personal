@@ -11,6 +11,10 @@
 /build/
 /app/build/
 /captures/
+/build
+**/build/
+build/
+/captures
 .externalNativeBuild
 .cxx
 local.properties
