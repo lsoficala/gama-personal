@@ -466,65 +466,47 @@ fun InventoryScreen(
                 options = listOf("AAAC", "ACAR", "ACSR", "CUAS", "CUDS", "CUTS", "EPR", "semiaislado")
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AppDropdown(
-                    value = formState.sistemaPuestaATierra,
-                    onValueChange = { viewModel.updateField("sistemaPuestaATierra", it) },
-                    label = "Sistema Puesta a Tierra",
-                    options = listOf("SI", "NO"),
-                    modifier = Modifier.weight(1f)
-                )
-                AppDropdown(
-                    value = formState.senalizacionSeguridad,
-                    onValueChange = { viewModel.updateField("senalizacionSeguridad", it) },
-                    label = "Señalización Seguridad",
-                    options = listOf("SI", "NO"),
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            AppDropdown(
+                value = formState.sistemaPuestaATierra,
+                onValueChange = { viewModel.updateField("sistemaPuestaATierra", it) },
+                label = "Sistema de Puesta a Tierra",
+                options = listOf("SI", "NO")
+            )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AppDropdown(
-                    value = formState.alturaApoyo,
-                    onValueChange = { viewModel.updateField("alturaApoyo", it) },
-                    label = "Altura Apoyo (mts)",
-                    options = listOf("8", "10", "12", "14"),
-                    modifier = Modifier.weight(1f)
-                )
-                AppDropdown(
-                    value = formState.resistenciaRuptura,
-                    onValueChange = { viewModel.updateField("resistenciaRuptura", it) },
-                    label = "Resistencia Ruptura (kg-f)",
-                    options = listOf("510", "750", "1050", "1350", "2000", "2500"),
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            AppDropdown(
+                value = formState.senalizacionSeguridad,
+                onValueChange = { viewModel.updateField("senalizacionSeguridad", it) },
+                label = "Señalización de Seguridad",
+                options = listOf("SI", "NO")
+            )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AppDropdown(
-                    value = formState.funcionEstructura,
-                    onValueChange = { viewModel.updateField("funcionEstructura", it) },
-                    label = "Función de Estructura",
-                    options = listOf("RETENCION", "SUSPENSION"),
-                    modifier = Modifier.weight(1f)
-                )
-                AppDropdown(
-                    value = formState.tipoConexion,
-                    onValueChange = { viewModel.updateField("tipoConexion", it) },
-                    label = "Tipo de Conexión",
-                    options = listOf("MONOFASICO", "BIFASICO", "TRIFASICO"),
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            AppDropdown(
+                value = formState.alturaApoyo,
+                onValueChange = { viewModel.updateField("alturaApoyo", it) },
+                label = "Altura Apoyo (mts)",
+                options = listOf("8", "10", "12", "14")
+            )
+
+            AppDropdown(
+                value = formState.resistenciaRuptura,
+                onValueChange = { viewModel.updateField("resistenciaRuptura", it) },
+                label = "Resistencia Ruptura (kg-fuerza)",
+                options = listOf("510", "750", "1050", "1350", "2000", "2500")
+            )
+
+            AppDropdown(
+                value = formState.funcionEstructura,
+                onValueChange = { viewModel.updateField("funcionEstructura", it) },
+                label = "Función de Estructura",
+                options = listOf("RETENCION", "SUSPENSION")
+            )
+
+            AppDropdown(
+                value = formState.tipoConexion,
+                onValueChange = { viewModel.updateField("tipoConexion", it) },
+                label = "Tipo de Conexión",
+                options = listOf("MONOFASICO", "BIFASICO", "TRIFASICO")
+            )
 
             AppTextField(
                 value = formState.serieEquipos,
