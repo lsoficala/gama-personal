@@ -38,5 +38,5 @@ tmp_insert.sql
 AndroidSDK/
 gradle-*.zip
 
-# VS Code environment
+# VS Code environment (rutas locales de cada desarrollador, no compartir)
 .vscode/
