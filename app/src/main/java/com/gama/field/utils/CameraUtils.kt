@@ -4,9 +4,12 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
+import android.provider.Settings
+import com.gama.field.data.model.InventoryPhoto
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.util.Log
 
 fun Context.createImageFile(): File {
     val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
@@ -30,35 +33,86 @@ fun Context.getUriForFile(file: File): Uri {
     )
 }
 
-/**
- * Renombra los archivos físicos de fotos usando el ID del registro como base.
- * Si hay una sola foto: "{id}.jpg"
- * Si hay varias: "{id}_1.jpg", "{id}_2.jpg", ...
- * Devuelve la lista actualizada con los nuevos URIs.
- */
-fun renamePhotosForRecord(context: Context, fotos: List<String>, recordId: Long): List<String> {
-    if (fotos.isEmpty()) return fotos
-    val picturesDir = File(context.filesDir, "Pictures")
-    val useSuffix = fotos.size > 1
-    return fotos.mapIndexed { index, photoData ->
+fun getDeviceId(context: Context): String {
+    return Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown"
+}
+
+fun processInventoryPhotos(
+    context: Context,
+    fotos: List<String>,
+    nodo: String,
+    itemId: String
+): List<InventoryPhoto> {
+    Log.d("GAMA_PHOTO_DBG", "Starting processInventoryPhotos for item $itemId with ${fotos.size} photos")
+    if (fotos.isEmpty()) return emptyList()
+    
+    val timeFormat = SimpleDateFormat("yyMMdd-HHmmss", Locale.getDefault())
+    val deviceId = getDeviceId(context)
+    val safeNodo = nodo.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+    
+    val targetDir = File(context.getExternalFilesDir(null), "fotosGama")
+    Log.d("GAMA_PHOTO_DBG", "Target directory is: ${targetDir.absolutePath}")
+    if (!targetDir.exists()) {
+        val created = targetDir.mkdirs()
+        Log.d("GAMA_PHOTO_DBG", "Target dir created: $created")
+    }
+
+    val inventoryPhotos = mutableListOf<InventoryPhoto>()
+
+    fotos.forEachIndexed { index, photoData ->
+        Log.d("GAMA_PHOTO_DBG", "Processing photoData: $photoData")
         val parts = photoData.split("|", limit = 2)
         val name = parts.getOrNull(0) ?: photoData
-        val uriString = parts.getOrNull(1) ?: return@mapIndexed photoData
+        val uriString = parts.getOrNull(1) ?: return@forEachIndexed
+        
         try {
             val uri = Uri.parse(uriString)
-            // El último segmento del URI de FileProvider es el nombre del archivo
-            val originalFilename = uri.lastPathSegment ?: return@mapIndexed photoData
-            val originalFile = File(picturesDir, originalFilename)
-            val suffix = if (useSuffix) "_${index + 1}" else ""
-            val newFile = File(picturesDir, "${recordId}${suffix}.jpg")
-            if (originalFile.exists() && originalFile.renameTo(newFile)) {
-                val newUri = context.getUriForFile(newFile)
-                "$name|$newUri"
+            // sumamos segundos basados en el indice para evitar nombres duplicados
+            val captureTime = Date(System.currentTimeMillis() + index * 1000)
+            val dateStr = timeFormat.format(captureTime)
+            
+            val newFileName = "$safeNodo-$deviceId-$dateStr-$itemId.jpg"
+            val newFile = File(targetDir, newFileName)
+            Log.d("GAMA_PHOTO_DBG", "New file path: ${newFile.absolutePath}")
+            
+            // Usar contentResolver para leer con seguridad los datos enviados desde un content URI
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                newFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            
+            Log.d("GAMA_PHOTO_DBG", "File copied. exists=${newFile.exists()}, length=${newFile.length()}")
+            
+            if (newFile.exists() && newFile.length() > 0) {
+                // Borrar archivo original de la memoria interna
+                try {
+                    val originalFilename = uri.lastPathSegment
+                    if (originalFilename != null) {
+                        val originalFile = File(context.filesDir, "Pictures/$originalFilename")
+                        if (originalFile.exists()) {
+                            originalFile.delete()
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("GAMA_PHOTO_DBG", "Could not delete original file", e)
+                }
+                
+                val newInventoryPhoto = InventoryPhoto(
+                    item = itemId,
+                    nodo = nodo,
+                    consecutivo = index + 1,
+                    nombreArchivo = newFileName,
+                    rutaArchivo = newFile.absolutePath
+                )
+                Log.d("GAMA_PHOTO_DBG", "Adding InventoryPhoto record: $newInventoryPhoto")
+                inventoryPhotos.add(newInventoryPhoto)
             } else {
-                photoData
+                Log.w("GAMA_PHOTO_DBG", "New file is empty or does not exist, skipping rename")
             }
         } catch (e: Exception) {
-            photoData
+            Log.e("GAMA_PHOTO_DBG", "Exception processing photo", e)
         }
     }
+    return inventoryPhotos
 }

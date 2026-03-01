@@ -18,8 +18,8 @@ object CsvGenerator {
         val filename = "INVENTARIO-$deviceId.csv"
         val file = safeFile(context, filename)
         FileOutputStream(file, false).bufferedWriter().use { out ->
-            // header — mismo orden que xlsx fila 4 + fila 9
-            out.write("fecha;nodo;contrato;municipio;sector;subestacion;codigoLinea;item;estructura;descripcion;cantidad;latitud;longitud;altitud;latitudFin;longitudFin;altitudFin;material;fasesAlimentacion;calibreConductorR;calibreConductorS;calibreConductorT;calibreConductorN;tipoConductor;sistemaPuestaATierra;senalizacionSeguridad;alturaApoyo;resistenciaRuptura;funcionEstructura;tipoConexion;serieEquipos;marca;capacidadNominal;ubicacionMontaje;observaciones;createdAt")
+            // header — mismo orden que xlsx fila 4 + fila 9 y columna fotos
+            out.write("fecha;nodo;contrato;municipio;sector;subestacion;codigoLinea;item;estructura;descripcion;cantidad;latitud;longitud;altitud;latitudFin;longitudFin;altitudFin;material;fasesAlimentacion;calibreConductorR;calibreConductorS;calibreConductorT;calibreConductorN;tipoConductor;sistemaPuestaATierra;senalizacionSeguridad;alturaApoyo;resistenciaRuptura;funcionEstructura;tipoConexion;serieEquipos;marca;capacidadNominal;ubicacionMontaje;observaciones;createdAt;fotos")
             out.newLine()
             items.forEachIndexed { index, it ->
                 val consecutiveItem = index + 1
@@ -59,7 +59,8 @@ object CsvGenerator {
                     it.capacidadNominal,
                     it.ubicacionMontaje,
                     it.observaciones,
-                    it.createdAt
+                    it.createdAt,
+                    it.fotos.joinToString(separator = ", ")
                 ).joinToString(separator = ";")
                 out.write(line)
                 out.newLine()

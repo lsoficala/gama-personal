@@ -5,7 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gama.field.data.model.InventoryItem
 import com.gama.field.data.repository.InventoryRepository
-import com.gama.field.utils.renamePhotosForRecord
+import com.gama.field.data.repository.PhotoRepository
+import com.gama.field.utils.processInventoryPhotos
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -55,7 +56,8 @@ data class InventoryFormState(
 )
 
 class InventoryViewModel(
-    private val repository: InventoryRepository
+    private val repository: InventoryRepository,
+    private val photoRepository: PhotoRepository
 ) : ViewModel() {
     
     private val _formState = MutableStateFlow(InventoryFormState())
@@ -141,6 +143,8 @@ class InventoryViewModel(
         }
         
         viewModelScope.launch {
+            val nextItemNum = (allInventory.value.size + 1).toString()
+            
             val itemToInsert = InventoryItem(
                 fecha = state.fecha,
                 nodo = state.nodo,
@@ -149,7 +153,7 @@ class InventoryViewModel(
                 sector = state.sector,
                 subestacion = state.subestacion,
                 codigoLinea = state.codigoLinea,
-                item = state.item,
+                item = nextItemNum,
                 estructura = state.estructura,
                 descripcion = state.descripcion,
                 cantidad = state.cantidad,
@@ -177,22 +181,25 @@ class InventoryViewModel(
                 capacidadNominal = state.capacidadNominal,
                 ubicacionMontaje = state.ubicacionMontaje,
                 observaciones = state.observaciones,
-                fotos = state.fotos
+                fotos = emptyList() // Guardamos temporalmente vacío
             )
             val insertedId = repository.insert(itemToInsert)
             
-            // Renombrar fotos usando el consecutivo del registro como nombre base
-            val fotosFinales = if (context != null && state.fotos.isNotEmpty()) {
-                renamePhotosForRecord(context, state.fotos, insertedId)
+            val inventoryPhotos = if (context != null && state.fotos.isNotEmpty()) {
+                com.gama.field.utils.processInventoryPhotos(
+                    context, state.fotos, state.nodo, nextItemNum
+                )
             } else {
-                state.fotos
+                emptyList()
             }
 
-            // Sincronizar campo item con el ID generado y guardar fotos renombradas
+            inventoryPhotos.forEach { photoRepository.insertPhoto(it) }
+
+            // Sincronizar el ID generado y guardar los nombres reales de las fotos
+            val finalPhotoNames = inventoryPhotos.map { it.nombreArchivo }
             val itemWithSyncedId = itemToInsert.copy(
                 id = insertedId,
-                item = insertedId.toString(),
-                fotos = fotosFinales
+                fotos = finalPhotoNames
             )
             repository.update(itemWithSyncedId)
             

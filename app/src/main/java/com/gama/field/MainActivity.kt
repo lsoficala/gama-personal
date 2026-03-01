@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
 import com.gama.field.data.database.AppDatabase
 import com.gama.field.data.repository.InventoryRepository
+import com.gama.field.data.repository.PhotoRepository
 import com.gama.field.data.repository.UserRepository
 import com.gama.field.navigation.AppNavigation
 import com.gama.field.ui.screens.home.HomeViewModel
@@ -35,10 +36,11 @@ class MainActivity : ComponentActivity() {
         val database = AppDatabase.getDatabase(applicationContext)
         val inventoryRepository = InventoryRepository(database.inventoryDao())
         val userRepository = UserRepository(database.userDao())
+        val photoRepository = PhotoRepository(database.photoDao())
         
         // Crear ViewModels
-        val homeViewModel = HomeViewModel(inventoryRepository, userRepository)
-        val inventoryViewModel = InventoryViewModel(inventoryRepository)
+        val homeViewModel = HomeViewModel(inventoryRepository, userRepository, photoRepository)
+        val inventoryViewModel = InventoryViewModel(inventoryRepository, photoRepository)
         val usersViewModel = UsersViewModel(userRepository)
         
         // Quitamos la lógica de acceso directo anclado que generaba múltiples íconos

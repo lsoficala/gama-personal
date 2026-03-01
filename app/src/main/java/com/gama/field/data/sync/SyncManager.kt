@@ -12,6 +12,7 @@ import com.gama.field.data.export.CsvGenerator
 import com.gama.field.data.model.InventoryItem
 import com.gama.field.data.model.User
 import com.gama.field.data.repository.InventoryRepository
+import com.gama.field.data.repository.PhotoRepository
 import com.gama.field.data.repository.UserRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -32,29 +33,22 @@ object SyncManager {
     suspend fun exportAndSync(
         context: Context,
         inventoryRepo: InventoryRepository,
-        userRepo: UserRepository
+        userRepo: UserRepository,
+        photoRepo: PhotoRepository
     ): SyncResult = withContext(Dispatchers.IO) {
         try {
             Log.i(TAG, "Iniciando proceso de exportación y sincronización")
             
             // 1. Asegurar Wi-Fi
             tryEnableWifi(context)
-            
-            // Cargar config (opcional - Google Drive la necesita)
-            val configLoaded = try {
-                com.gama.field.data.config.AppConfig.load(context)
-                true
-            } catch (e: Exception) {
-                Log.w(TAG, "config.json.enc no disponible – Google Drive deshabilitado", e)
-                false
-            }
 
             val id = deviceId(context)
             val invList = inventoryRepo.allInventory.first()
             val userList = userRepo.allUsers.first()
+            val pendingPhotos = photoRepo.getPendingPhotos()
 
             // 2. Validar si hay registros
-            if (invList.isEmpty() && userList.isEmpty()) {
+            if (invList.isEmpty() && userList.isEmpty() && pendingPhotos.isEmpty()) {
                 return@withContext SyncResult.Empty
             }
 
@@ -63,16 +57,30 @@ object SyncManager {
             
             // 3. Sincronizar Inventario
             if (inventoryFile != null) {
-                if (!configLoaded) return@withContext SyncResult.Error("Configuración de servidor no disponible")
-                val invResult = tryUploadToGoogleDrive(inventoryFile)
+                val defaultNodo = invList.firstOrNull()?.nodo ?: "General"
+                val invResult = tryUploadToGoogleDrive(inventoryFile, isPhoto = false, nodo = defaultNodo)
                 if (invResult is SyncResult.Error) return@withContext invResult
             }
 
             // 4. Sincronizar Usuarios
             if (usersFile != null) {
-                if (!configLoaded) return@withContext SyncResult.Error("Configuración de servidor no disponible")
-                val userResult = tryUploadToGoogleDrive(usersFile)
+                val defaultNodo = userList.firstOrNull()?.codigoNodo ?: "General"
+                val userResult = tryUploadToGoogleDrive(usersFile, isPhoto = false, nodo = defaultNodo)
                 if (userResult is SyncResult.Error) return@withContext userResult
+            }
+            
+            // 4.5. Sincronizar Fotos
+            if (pendingPhotos.isNotEmpty()) {
+                for (photo in pendingPhotos) {
+                    val photoFile = File(photo.rutaArchivo)
+                    if (photoFile.exists()) {
+                        val photoResult = tryUploadToGoogleDrive(photoFile, isPhoto = true, nodo = photo.nodo)
+                        if (photoResult is SyncResult.Error) return@withContext photoResult
+                        // Marcar como subida y borrar
+                        photoRepo.markAsSynced(photo.id)
+                        photoFile.delete()
+                    }
+                }
             }
             
             // 5. Limpieza Post-Sincronización Exitosa
@@ -80,6 +88,7 @@ object SyncManager {
             userRepo.deleteAll()
             inventoryFile?.delete()
             usersFile?.delete()
+            photoRepo.deleteAll() // Ya se borraron los archivos arriba, borramos registros
 
             Log.i(TAG, "Proceso de sincronización finalizado con éxito - Datos eliminados localmente")
             SyncResult.Success
@@ -89,16 +98,12 @@ object SyncManager {
         }
     }
 
-    private fun tryUploadToGoogleDrive(file: File): SyncResult {
-        val config = com.gama.field.data.config.AppConfig.googleDriveConfig 
-            ?: return SyncResult.Error("Configuración de Google Drive no encontrada")
-            
-        // Si la ruta ya tiene el placeholder, lo reemplaza. Si no, lo añade como parámetro (Apps Script)
-        val uploadUrl = if (config.uploadRoute.contains("{${config.deviceIdRouteParam}}")) {
-            config.uploadRoute.replace("{${config.deviceIdRouteParam}}", file.name)
-        } else {
-            val separator = if (config.uploadRoute.contains("?")) "&" else "?"
-            "${config.uploadRoute}${separator}${config.deviceIdRouteParam}=${file.name}"
+    private fun tryUploadToGoogleDrive(file: File, isPhoto: Boolean = false, nodo: String = ""): SyncResult {
+        val baseUrl = "https://script.google.com/macros/s/AKfycbxtKZAnJHNByHUQxJQs7OQadgYNH-e43MgQZHRsmeEOtivGVPGRFd0NrLgeTr18po34fw/exec"
+        var uploadUrl = "$baseUrl?device_id=${java.net.URLEncoder.encode(file.name, "UTF-8")}"
+        
+        if (nodo.isNotBlank()) {
+            uploadUrl += "&nodo=${java.net.URLEncoder.encode(nodo, "UTF-8")}"
         }
         
         return try {
@@ -108,7 +113,9 @@ object SyncManager {
             val connection = url.openConnection() as java.net.HttpURLConnection
             connection.requestMethod = "POST"
             connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "text/csv")
+            
+            val contentType = if (isPhoto) "image/jpeg" else "text/csv"
+            connection.setRequestProperty("Content-Type", contentType)
             // REMOVED: Authorization header for public Google Apps Script to avoid 403
             
             file.inputStream().use { input ->
