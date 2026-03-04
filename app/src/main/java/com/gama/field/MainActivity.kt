@@ -1,11 +1,6 @@
 package com.gama.field
 
 import android.os.Bundle
-import android.content.Intent
-import android.content.pm.ShortcutInfo
-import android.content.pm.ShortcutManager
-import android.graphics.drawable.Icon
-import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,12 +9,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
+import com.gama.field.data.auth.AuthApi
+import com.gama.field.data.auth.AuthRepository
+import com.gama.field.data.auth.AuthSessionStore
 import com.gama.field.data.database.AppDatabase
 import com.gama.field.data.repository.InventoryRepository
 import com.gama.field.data.repository.UserRepository
 import com.gama.field.navigation.AppNavigation
 import com.gama.field.ui.screens.home.HomeViewModel
 import com.gama.field.ui.screens.inventory.InventoryViewModel
+import com.gama.field.ui.screens.login.LoginViewModel
 import com.gama.field.ui.screens.users.UsersViewModel
 import com.gama.field.ui.theme.GamaFieldTheme
 
@@ -35,11 +34,16 @@ class MainActivity : ComponentActivity() {
         val database = AppDatabase.getDatabase(applicationContext)
         val inventoryRepository = InventoryRepository(database.inventoryDao())
         val userRepository = UserRepository(database.userDao())
+        val authRepository = AuthRepository(
+            authApi = AuthApi(),
+            sessionStore = AuthSessionStore(applicationContext)
+        )
         
         // Crear ViewModels
         val homeViewModel = HomeViewModel(inventoryRepository, userRepository)
         val inventoryViewModel = InventoryViewModel(inventoryRepository)
         val usersViewModel = UsersViewModel(userRepository)
+        val loginViewModel = LoginViewModel(authRepository)
         
         // Quitamos la lógica de acceso directo anclado que generaba múltiples íconos
 
@@ -55,6 +59,7 @@ class MainActivity : ComponentActivity() {
                         homeViewModel = homeViewModel,
                         inventoryViewModel = inventoryViewModel,
                         usersViewModel = usersViewModel,
+                        loginViewModel = loginViewModel,
                         showSplash = isColdStart
                     )
                 }

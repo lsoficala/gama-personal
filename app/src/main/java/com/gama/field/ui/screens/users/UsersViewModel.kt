@@ -2,8 +2,10 @@ package com.gama.field.ui.screens.users
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Context
 import com.gama.field.data.model.User
 import com.gama.field.data.repository.UserRepository
+import com.gama.field.utils.renamePhotosForRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +23,7 @@ data class UserFormState(
     val carga: String = "",
     val tipoServicio: String = "", // R, C, I
     val observaciones: String = "",
+    val fotos: List<String> = emptyList(),
     val errors: Map<String, String> = emptyMap()
 )
 
@@ -56,6 +59,16 @@ class UsersViewModel(
         }
     }
     
+    fun addFoto(foto: String) {
+        val currentFotos = _formState.value.fotos
+        _formState.value = _formState.value.copy(fotos = currentFotos + foto)
+    }
+
+    fun removeFoto(foto: String) {
+        val currentFotos = _formState.value.fotos
+        _formState.value = _formState.value.copy(fotos = currentFotos - foto)
+    }
+    
     fun toggleFase(fase: String) {
         val currentFases = _formState.value.fases
         val newFases = if (currentFases.contains(fase)) {
@@ -66,7 +79,7 @@ class UsersViewModel(
         _formState.value = _formState.value.copy(fases = newFases)
     }
     
-    fun saveUser() {
+    fun saveUser(context: Context? = null) {
         val state = _formState.value
         val errors = mutableMapOf<String, String>()
         
@@ -90,9 +103,24 @@ class UsersViewModel(
                 fases = state.fases,
                 carga = state.carga,
                 tipoServicio = state.tipoServicio,
-                observaciones = state.observaciones
+                observaciones = state.observaciones,
+                fotos = state.fotos
             )
-            repository.insert(user)
+            val insertedId = repository.insert(user)
+            
+            // Renombrar fotos usando el ID del usuario como nombre base
+            val fotosFinales = if (context != null && state.fotos.isNotEmpty()) {
+                renamePhotosForRecord(context, state.fotos, insertedId)
+            } else {
+                state.fotos
+            }
+            
+            if (fotosFinales != state.fotos) {
+                // Update user with renamed photos
+                val updatedUser = user.copy(id = insertedId, fotos = fotosFinales)
+                repository.update(updatedUser)
+            }
+            
             clearForm()
             _saveSuccess.value = true
         }

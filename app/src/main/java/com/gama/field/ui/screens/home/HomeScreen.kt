@@ -26,6 +26,7 @@ fun HomeScreen(
     onNavigateToInventory: () -> Unit,
     onNavigateToUsers: () -> Unit,
     onNavigateToRecords: () -> Unit,
+    onLogout: () -> Unit,
     viewModel: HomeViewModel
 ) {
     val inventoryCount by viewModel.inventoryCount.collectAsState()
@@ -50,9 +51,18 @@ fun HomeScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Gestión en Campo") },
+                actions = {
+                    IconButton(onClick = onLogout) {
+                        Icon(
+                            imageVector = Icons.Outlined.Logout,
+                            contentDescription = "Cerrar sesión"
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
                 )
             )
         }

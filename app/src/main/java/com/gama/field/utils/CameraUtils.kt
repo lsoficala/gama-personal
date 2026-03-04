@@ -62,3 +62,60 @@ fun renamePhotosForRecord(context: Context, fotos: List<String>, recordId: Long)
         }
     }
 }
+
+fun addWatermarkToImage(context: Context, uri: Uri, info: List<String>) {
+    try {
+        val inputStream = context.contentResolver.openInputStream(uri) ?: return
+        val originalBitmap = android.graphics.BitmapFactory.decodeStream(inputStream)
+        inputStream.close()
+
+        if (originalBitmap == null) return
+
+        val mutableBitmap = originalBitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+        val canvas = android.graphics.Canvas(mutableBitmap)
+        
+        val paint = android.graphics.Paint().apply {
+            color = android.graphics.Color.YELLOW
+            textSize = mutableBitmap.width * 0.04f // Increased to 4% of width
+            isAntiAlias = true
+            setShadowLayer(10f, 0f, 0f, android.graphics.Color.BLACK)
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        }
+
+        val padding = mutableBitmap.width * 0.03f
+        val lineHeight = paint.textSize * 1.3f
+        
+        // Calculate text block height
+        val textBlockHeight = info.size * lineHeight + padding // extra padding
+        
+        // Draw background rectangle for better contrast
+        val bgPaint = android.graphics.Paint().apply {
+            color = android.graphics.Color.argb(120, 0, 0, 0) // Semi-transparent black
+            style = android.graphics.Paint.Style.FILL
+        }
+        
+        val bgRect = android.graphics.RectF(
+            0f,
+            mutableBitmap.height - textBlockHeight - padding,
+            mutableBitmap.width.toFloat(),
+            mutableBitmap.height.toFloat()
+        )
+        canvas.drawRect(bgRect, bgPaint)
+        
+        // Start drawing from bottom-left
+        var y = mutableBitmap.height - padding - (info.size * lineHeight) + lineHeight
+        
+        for (line in info) {
+            canvas.drawText(line, padding, y, paint)
+            y += lineHeight
+        }
+
+        val outputStream = context.contentResolver.openOutputStream(uri)
+        outputStream?.use { stream ->
+            mutableBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, stream)
+        }
+        
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+}

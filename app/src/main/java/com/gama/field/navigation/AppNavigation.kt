@@ -1,6 +1,7 @@
 package com.gama.field.navigation
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,6 +14,8 @@ import com.gama.field.ui.screens.home.HomeScreen
 import com.gama.field.ui.screens.home.HomeViewModel
 import com.gama.field.ui.screens.inventory.InventoryScreen
 import com.gama.field.ui.screens.inventory.InventoryViewModel
+import com.gama.field.ui.screens.login.LoginScreen
+import com.gama.field.ui.screens.login.LoginViewModel
 import com.gama.field.ui.screens.splash.SplashScreen
 import com.gama.field.ui.screens.users.UsersScreen
 import com.gama.field.ui.screens.users.UsersViewModel
@@ -23,20 +26,55 @@ fun AppNavigation(
     homeViewModel: HomeViewModel,
     inventoryViewModel: InventoryViewModel,
     usersViewModel: UsersViewModel,
+    loginViewModel: LoginViewModel,
     showSplash: Boolean = true
 ) {
+    val initialDestination = if (showSplash) {
+        Screen.Splash.route
+    } else if (loginViewModel.canAccessWithStoredSession()) {
+        Screen.Home.route
+    } else {
+        Screen.Login.route
+    }
+
     NavHost(
         navController = navController,
-        startDestination = if (showSplash) Screen.Splash.route else Screen.Home.route,
+        startDestination = initialDestination,
         modifier = Modifier.fillMaxSize()
     ) {
         composable(Screen.Splash.route) {
             SplashScreen(
                 onSplashFinished = {
-                    navController.navigate(Screen.Home.route) {
+                    val destination = if (loginViewModel.canAccessWithStoredSession()) {
+                        Screen.Home.route
+                    } else {
+                        Screen.Login.route
+                    }
+                    navController.navigate(destination) {
                         popUpTo(Screen.Splash.route) { inclusive = true }
                     }
                 }
+            )
+        }
+
+        composable(Screen.Login.route) {
+            val loginUiState by loginViewModel.uiState.collectAsState()
+            val loginCompleted by loginViewModel.loginCompleted.collectAsState()
+
+            LaunchedEffect(loginCompleted) {
+                if (loginCompleted) {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Login.route) { inclusive = true }
+                    }
+                    loginViewModel.consumeLoginCompleted()
+                }
+            }
+
+            LoginScreen(
+                uiState = loginUiState,
+                onUsernameChange = loginViewModel::updateUsername,
+                onPasswordChange = loginViewModel::updatePassword,
+                onLoginClick = loginViewModel::submitLogin
             )
         }
         
@@ -50,6 +88,12 @@ fun AppNavigation(
                 },
                 onNavigateToRecords = {
                     navController.navigate(Screen.Records.route)
+                },
+                onLogout = {
+                    loginViewModel.logout()
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
                 },
                 viewModel = homeViewModel
             )

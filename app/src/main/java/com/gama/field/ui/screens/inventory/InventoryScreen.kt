@@ -40,6 +40,9 @@ import com.gama.field.ui.components.AppDropdown
 import com.gama.field.ui.components.AppTextField
 import com.gama.field.utils.createImageFile
 import com.gama.field.utils.getUriForFile
+import com.gama.field.utils.addWatermarkToImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,16 +58,50 @@ fun InventoryScreen(
     val saveSuccess by viewModel.saveSuccess.collectAsState()
     val scrollState = rememberScrollState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var locationCaptured by remember { mutableStateOf(false) }
     var currentPhotoUri by remember { mutableStateOf<Uri?>(null) }
-    var showNameDialog by remember { mutableStateOf(false) }
-    var currentPhotoName by remember { mutableStateOf("") }
+    // var showNameDialog by remember { mutableStateOf(false) } // Removed
+    // var currentPhotoName by remember { mutableStateOf("") } // Removed
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
         if (success) {
-            showNameDialog = true
+            currentPhotoUri?.let { uri ->
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        val info = mutableListOf<String>()
+                        // Use provided values or defaults to ensure something is printed
+                        val lat = if (formState.latitud.isNotBlank()) formState.latitud else "0.0"
+                        val lon = if (formState.longitud.isNotBlank()) formState.longitud else "0.0"
+                        val alt = if (formState.altitud.isNotBlank()) formState.altitud else "0.0"
+                        
+                        info.add("Lat: $lat  Lon: $lon")
+                        info.add("Alt: $alt")
+                        if (formState.observaciones.isNotBlank()) {
+                            info.add(formState.observaciones.take(40) + if (formState.observaciones.length > 40) "..." else "") 
+                        }
+                        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
+                        info.add(sdf.format(java.util.Date()))
+                        
+                        // Log for debugging
+                        android.util.Log.d("Watermark", "Applying watermark with: $info")
+                        
+                        addWatermarkToImage(context, uri, info)
+                        
+                        withContext(Dispatchers.Main) {
+                            viewModel.addFoto("Foto|${uri}")
+                            currentPhotoUri = null
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        withContext(Dispatchers.Main) {
+                            currentPhotoUri = null
+                        }
+                    }
+                }
+            }
         } else {
             currentPhotoUri = null
         }
@@ -88,42 +125,7 @@ fun InventoryScreen(
         }
     }
 
-    if (showNameDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showNameDialog = false
-                currentPhotoUri = null
-                currentPhotoName = ""
-            },
-            title = { Text("Nombre de la foto") },
-            text = {
-                OutlinedTextField(
-                    value = currentPhotoName,
-                    onValueChange = { currentPhotoName = it },
-                    label = { Text("Ingrese un nombre") },
-                    singleLine = true
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    currentPhotoUri?.let { uri ->
-                        val name = currentPhotoName.ifBlank { "Foto ${System.currentTimeMillis()}" }
-                        viewModel.addFoto("$name|$uri")
-                    }
-                    showNameDialog = false
-                    currentPhotoName = ""
-                    currentPhotoUri = null
-                }) { Text("Guardar") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showNameDialog = false
-                    currentPhotoUri = null
-                    currentPhotoName = ""
-                }) { Text("Cancelar") }
-            }
-        )
-    }
+    // Dialog removed
 
     // Auto-save on exit if form is not empty
     DisposableEffect(Unit) {
@@ -632,7 +634,7 @@ fun InventoryScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
             
-            val scope = rememberCoroutineScope()
+            // scope moved to top
             Button(
                 onClick = {
                     scope.launch {
