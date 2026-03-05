@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gama.field.data.repository.InventoryRepository
+import com.gama.field.data.repository.PhotoRepository
 import com.gama.field.data.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,7 +12,8 @@ import kotlinx.coroutines.launch
 
 class HomeViewModel(
     private val inventoryRepository: InventoryRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val photoRepository: PhotoRepository
 ) : ViewModel() {
     
     private val _inventoryCount = MutableStateFlow(0)
@@ -62,7 +64,8 @@ class HomeViewModel(
             val result = com.gama.field.data.sync.SyncManager.exportAndSync(
                 context = context,
                 inventoryRepo = inventoryRepository,
-                userRepo = userRepository
+                userRepo = userRepository,
+                photoRepo = photoRepository
             )
             
             when (result) {

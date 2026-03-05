@@ -9,10 +9,11 @@ import com.gama.field.data.dao.InventoryDao
 import com.gama.field.data.dao.UserDao
 import com.gama.field.data.model.Converters
 import com.gama.field.data.model.InventoryItem
+import com.gama.field.data.model.InventoryPhoto
 import com.gama.field.data.model.User
 
 @Database(
-    entities = [InventoryItem::class, User::class],
+    entities = [InventoryItem::class, User::class, InventoryPhoto::class],
     version = 6,
     exportSchema = false
 )
@@ -20,6 +21,7 @@ import com.gama.field.data.model.User
 abstract class AppDatabase : RoomDatabase() {
     abstract fun inventoryDao(): InventoryDao
     abstract fun userDao(): UserDao
+    abstract fun photoDao(): com.gama.field.data.dao.PhotoDao
 
     companion object {
         @Volatile
