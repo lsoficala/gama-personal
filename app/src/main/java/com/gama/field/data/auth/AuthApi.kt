@@ -1,5 +1,6 @@
 package com.gama.field.data.auth
 
+import com.gama.field.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -21,7 +22,7 @@ sealed class AuthApiResult {
 }
 
 class AuthApi(
-    private val baseUrl: String = "https://gama-mobile-auth.syneritgroup.workers.dev"
+    private val baseUrl: String = BuildConfig.API_BASE_URL
 ) {
     companion object {
         private const val LOGIN_PATH = "/api/login"
@@ -61,19 +62,30 @@ class AuthApi(
             }
 
             val responseJson = JSONObject(rawBody)
-            val token = responseJson.optString("token")
+            val payloadContainer = responseJson.optJSONObject("data")
+                ?: responseJson.optJSONObject("auth")
+                ?: responseJson
+
+            val token = payloadContainer.optString("token")
             if (token.isBlank()) {
                 return@withContext AuthApiResult.Error("Respuesta inválida del servidor de autenticación")
             }
 
-            val userJson = responseJson.optJSONObject("user") ?: JSONObject()
+            val userJson = payloadContainer.optJSONObject("user")
+                ?: payloadContainer.optJSONObject("profile")
+                ?: JSONObject()
             val payload = AuthApiPayload(
                 token = token,
                 username = userJson.optString("username", username),
                 role = userJson.optString("role", "tecnico"),
                 firstName = userJson.optString("firstName", ""),
                 lastName = userJson.optString("lastName", ""),
-                offlinePolicyDays = normalizeOfflineDays(responseJson.optInt("offlinePolicyDays", DEFAULT_OFFLINE_DAYS))
+                offlinePolicyDays = normalizeOfflineDays(
+                    payloadContainer.optInt(
+                        "offlinePolicyDays",
+                        responseJson.optInt("offlinePolicyDays", DEFAULT_OFFLINE_DAYS)
+                    )
+                )
             )
 
             AuthApiResult.Success(payload)
@@ -93,7 +105,9 @@ class AuthApi(
         if (rawBody.isBlank()) return "Credenciales inválidas o usuario inactivo"
         return try {
             val json = JSONObject(rawBody)
-            json.optString("error").ifBlank { "Credenciales inválidas o usuario inactivo" }
+            json.optString("error")
+                .ifBlank { json.optString("message") }
+                .ifBlank { "Credenciales inválidas o usuario inactivo" }
         } catch (_: Exception) {
             "Credenciales inválidas o usuario inactivo"
         }
