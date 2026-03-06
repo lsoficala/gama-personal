@@ -37,6 +37,41 @@ fun getDeviceId(context: Context): String {
     return Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown"
 }
 
+/**
+ * Renames physical photo files using the inserted record ID as base name.
+ * Single photo: "{id}.jpg"
+ * Multiple photos: "{id}_1.jpg", "{id}_2.jpg", ...
+ * Returns updated "name|uri" entries.
+ */
+fun renamePhotosForRecord(context: Context, fotos: List<String>, recordId: Long): List<String> {
+    if (fotos.isEmpty()) return fotos
+    val picturesDir = File(context.filesDir, "Pictures")
+    val useSuffix = fotos.size > 1
+
+    return fotos.mapIndexed { index, photoData ->
+        val parts = photoData.split("|", limit = 2)
+        val name = parts.getOrNull(0) ?: photoData
+        val uriString = parts.getOrNull(1) ?: return@mapIndexed photoData
+
+        try {
+            val uri = Uri.parse(uriString)
+            val originalFilename = uri.lastPathSegment ?: return@mapIndexed photoData
+            val originalFile = File(picturesDir, originalFilename)
+            val suffix = if (useSuffix) "_${index + 1}" else ""
+            val newFile = File(picturesDir, "${recordId}${suffix}.jpg")
+
+            if (originalFile.exists() && originalFile.renameTo(newFile)) {
+                val newUri = context.getUriForFile(newFile)
+                "$name|$newUri"
+            } else {
+                photoData
+            }
+        } catch (_: Exception) {
+            photoData
+        }
+    }
+}
+
 fun processInventoryPhotos(
     context: Context,
     fotos: List<String>,
