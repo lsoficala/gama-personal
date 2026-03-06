@@ -117,6 +117,22 @@ fun processInventoryPhotos(
     return inventoryPhotos
 }
 
+/**
+ * Backward-compatible alias kept for teammates with older ViewModels.
+ * Delegates to renamePhotosForRecord to keep a single naming behavior.
+ */
+fun processInventoryPhotos(context: Context, fotos: List<String>, recordId: Long): List<String> {
+    return renamePhotosForRecord(context, fotos, recordId)
+}
+
+/**
+ * Overload for legacy call sites that still pass the record ID as string.
+ */
+fun processInventoryPhotos(context: Context, fotos: List<String>, recordId: String): List<String> {
+    val id = recordId.toLongOrNull() ?: return fotos
+    return renamePhotosForRecord(context, fotos, id)
+}
+
 fun addWatermarkToImage(context: Context, uri: Uri, info: List<String>) {
     try {
         val inputStream = context.contentResolver.openInputStream(uri) ?: return
