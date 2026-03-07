@@ -19,6 +19,7 @@ import com.gama.field.ui.screens.login.LoginViewModel
 import com.gama.field.ui.screens.splash.SplashScreen
 import com.gama.field.ui.screens.users.UsersScreen
 import com.gama.field.ui.screens.users.UsersViewModel
+import com.gama.field.ui.screens.splash.DeviceAuthViewModel
 
 @Composable
 fun AppNavigation(
@@ -27,6 +28,7 @@ fun AppNavigation(
     inventoryViewModel: InventoryViewModel,
     usersViewModel: UsersViewModel,
     loginViewModel: LoginViewModel,
+    deviceAuthViewModel: DeviceAuthViewModel,
     showSplash: Boolean = true
 ) {
     val initialDestination = if (showSplash) {
@@ -44,6 +46,7 @@ fun AppNavigation(
     ) {
         composable(Screen.Splash.route) {
             SplashScreen(
+                viewModel = deviceAuthViewModel,
                 onSplashFinished = {
                     val destination = if (loginViewModel.canAccessWithStoredSession()) {
                         Screen.Home.route
