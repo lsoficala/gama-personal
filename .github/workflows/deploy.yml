@@ -1,0 +1,102 @@
+name: Deploy
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_label:
+        description: 'Version label for the APK (e.g. 1.0.0-beta)'
+        required: false
+        default: 'manual'
+
+env:
+  APK_DIR: app/build/outputs/apk/release
+
+jobs:
+  deploy:
+    name: Build Release APK & Upload to R2
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      # --- Signing Setup ---
+      - name: Decode keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > ${{ github.workspace }}/release.keystore
+
+      # --- Build ---
+      - name: Build release APK
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+
+      # --- Determine version ---
+      - name: Determine version name
+        id: version
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            VERSION="${{ github.ref_name }}"
+          else
+            VERSION="${{ github.event.inputs.version_label || 'manual' }}-$(date +%Y%m%d%H%M%S)"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "📦 Version: $VERSION"
+
+      # --- Rename APK ---
+      - name: Rename APK
+        run: |
+          APK_SOURCE=$(find ${{ env.APK_DIR }} -name "*.apk" | head -1)
+          APK_DEST="${{ env.APK_DIR }}/gama-field-app-${{ steps.version.outputs.version }}.apk"
+          mv "$APK_SOURCE" "$APK_DEST"
+          echo "apk_path=$APK_DEST" >> "$GITHUB_ENV"
+          echo "apk_name=gama-field-app-${{ steps.version.outputs.version }}.apk" >> "$GITHUB_ENV"
+
+      # --- Upload to Cloudflare R2 ---
+      - name: Upload APK to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          aws s3 cp "${{ env.apk_path }}" \
+            "s3://${{ secrets.CLOUDFLARE_R2_BUCKET_NAME }}/releases/${{ env.apk_name }}" \
+            --endpoint-url "https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com"
+
+          # Also upload as "latest"
+          aws s3 cp "${{ env.apk_path }}" \
+            "s3://${{ secrets.CLOUDFLARE_R2_BUCKET_NAME }}/releases/gama-field-app-latest.apk" \
+            --endpoint-url "https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com"
+
+          echo "✅ APK uploaded to R2: releases/${{ env.apk_name }}"
+
+      # --- Cleanup ---
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f ${{ github.workspace }}/release.keystore
+
+      # --- Upload as GitHub artifact ---
+      - name: Upload release APK as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gama-field-app-${{ steps.version.outputs.version }}
+          path: ${{ env.apk_path }}
+          retention-days: 90
