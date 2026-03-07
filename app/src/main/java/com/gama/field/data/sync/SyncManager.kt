@@ -8,7 +8,9 @@ import android.util.Log
 import android.content.Context.WIFI_SERVICE
 import android.net.wifi.WifiManager
 import kotlinx.coroutines.delay
-import com.gama.field.data.export.CsvGenerator
+import com.gama.field.data.export.InventoryCsvExporter
+import com.gama.field.data.export.InventoryExcelExporter
+import com.gama.field.data.export.UserCsvExporter
 import com.gama.field.data.model.InventoryItem
 import com.gama.field.data.model.User
 import com.gama.field.data.repository.InventoryRepository
@@ -52,20 +54,28 @@ object SyncManager {
                 return@withContext SyncResult.Empty
             }
 
-            val inventoryFile = if (invList.isNotEmpty()) CsvGenerator.generateInventoryCsv(context, invList, id) else null
-            val usersFile = if (userList.isNotEmpty()) CsvGenerator.generateUsersCsv(context, userList, id) else null
+            val inventoryCsvFile = if (invList.isNotEmpty()) InventoryCsvExporter().export(context, invList, id) else null
+            val inventoryExcelFile = if (invList.isNotEmpty()) InventoryExcelExporter().export(context, invList, id) else null
+            val usersFile = if (userList.isNotEmpty()) UserCsvExporter().export(context, userList, id) else null
             
-            // 3. Sincronizar Inventario
-            if (inventoryFile != null) {
+            // 3. Sincronizar Inventario CSV
+            if (inventoryCsvFile != null) {
                 val defaultNodo = invList.firstOrNull()?.nodo ?: "General"
-                val invResult = tryUploadToGoogleDrive(inventoryFile, isPhoto = false, nodo = defaultNodo)
-                if (invResult is SyncResult.Error) return@withContext invResult
+                val invResultCsv = tryUploadToGoogleDrive(inventoryCsvFile, isPhoto = false, isExcel = false, nodo = defaultNodo)
+                if (invResultCsv is SyncResult.Error) return@withContext invResultCsv
+            }
+
+            // 3.5. Sincronizar Inventario EXCEL
+            if (inventoryExcelFile != null) {
+                val defaultNodo = invList.firstOrNull()?.nodo ?: "General"
+                val invResultExcel = tryUploadToGoogleDrive(inventoryExcelFile, isPhoto = false, isExcel = true, nodo = defaultNodo)
+                if (invResultExcel is SyncResult.Error) return@withContext invResultExcel
             }
 
             // 4. Sincronizar Usuarios
             if (usersFile != null) {
                 val defaultNodo = userList.firstOrNull()?.codigoNodo ?: "General"
-                val userResult = tryUploadToGoogleDrive(usersFile, isPhoto = false, nodo = defaultNodo)
+                val userResult = tryUploadToGoogleDrive(usersFile, isPhoto = false, isExcel = false, nodo = defaultNodo)
                 if (userResult is SyncResult.Error) return@withContext userResult
             }
             
@@ -86,7 +96,8 @@ object SyncManager {
             // 5. Limpieza Post-Sincronización Exitosa
             inventoryRepo.deleteAll()
             userRepo.deleteAll()
-            inventoryFile?.delete()
+            inventoryCsvFile?.delete()
+            inventoryExcelFile?.delete()
             usersFile?.delete()
             photoRepo.deleteAll() // Ya se borraron los archivos arriba, borramos registros
 
@@ -98,8 +109,8 @@ object SyncManager {
         }
     }
 
-    private fun tryUploadToGoogleDrive(file: File, isPhoto: Boolean = false, nodo: String = ""): SyncResult {
-        val baseUrl = "https://script.google.com/macros/s/AKfycbxtKZAnJHNByHUQxJQs7OQadgYNH-e43MgQZHRsmeEOtivGVPGRFd0NrLgeTr18po34fw/exec"
+    private fun tryUploadToGoogleDrive(file: File, isPhoto: Boolean = false, isExcel: Boolean = false, nodo: String = ""): SyncResult {
+        val baseUrl = com.gama.field.utils.AppConfig.GOOGLE_APPS_SCRIPT_URL
         var uploadUrl = "$baseUrl?device_id=${java.net.URLEncoder.encode(file.name, "UTF-8")}"
         
         if (nodo.isNotBlank()) {
@@ -114,7 +125,11 @@ object SyncManager {
             connection.requestMethod = "POST"
             connection.doOutput = true
             
-            val contentType = if (isPhoto) "image/jpeg" else "text/csv"
+            val contentType = when {
+                isPhoto -> "image/jpeg"
+                isExcel -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                else -> "text/csv"
+            }
             connection.setRequestProperty("Content-Type", contentType)
             // REMOVED: Authorization header for public Google Apps Script to avoid 403
             

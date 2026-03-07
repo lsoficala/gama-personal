@@ -224,3 +224,5 @@ fun addWatermarkToImage(context: Context, uri: Uri, info: List<String>) {
         e.printStackTrace()
     }
 }
+
+
