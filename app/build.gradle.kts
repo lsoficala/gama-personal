@@ -8,6 +8,18 @@ android {
     namespace = "com.gama.field"
     compileSdk = 34
 
+    signingConfigs {
+        create("release") {
+            val ksFile = System.getenv("KEYSTORE_FILE")
+            if (ksFile != null && file(ksFile).exists()) {
+                storeFile = file(ksFile)
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.gama.field"
         minSdk = 24
@@ -26,6 +38,7 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"https://apistg.gama.syneritgroup.com\"")
         }
         release {
+            signingConfig = signingConfigs.getByName("release")
             buildConfigField("String", "API_BASE_URL", "\"https://api.gama.syneritgroup.com\"")
             isMinifyEnabled = false
             proguardFiles(
