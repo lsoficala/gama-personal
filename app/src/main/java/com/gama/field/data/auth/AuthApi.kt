@@ -21,7 +21,7 @@ sealed class AuthApiResult {
 }
 
 class AuthApi(
-    private val baseUrl: String = "https://gama-mobile-auth.syneritgroup.workers.dev"
+    private val baseUrl: String = "https://apistg.gama.syneritgroup.com"
 ) {
     companion object {
         private const val LOGIN_PATH = "/api/login"

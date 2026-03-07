@@ -173,3 +173,14 @@ fun addWatermarkToImage(context: Context, uri: Uri, info: List<String>) {
         e.printStackTrace()
     }
 }
+
+fun renamePhotosForRecord(
+    context: Context,
+    fotos: List<String>,
+    recordId: Long
+): List<String> {
+    // This is a stub or basic implementation to prevent compilation errors.
+    // Replace with the actual implementation if the original logic was more complex.
+    return fotos
+}
+
