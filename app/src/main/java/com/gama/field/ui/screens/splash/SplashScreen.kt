@@ -153,6 +153,17 @@ fun SplashScreen(
                 modifier = Modifier.alpha(alpha.value)
             )
 
+            if (com.gama.field.BuildConfig.DEBUG) {
+                Spacer(modifier = Modifier.height(32.dp))
+                Text(
+                    text = "VERSIÓN DE PRUEBA",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.Red,
+                    modifier = Modifier.alpha(alpha.value)
+                )
+            }
+
             Spacer(modifier = Modifier.height(32.dp))
 
             if (authState == DeviceAuthState.LOADING) {

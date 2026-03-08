@@ -2,7 +2,8 @@ name: Deploy
 
 on:
   push:
-    branches: [staging, main]
+    tags:
+      - '*'
 
 jobs:
   deploy:
@@ -38,7 +39,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [[ "${{ github.ref_name }}" == "staging" ]]; then
+          if [[ "${{ github.ref_name }}" == *"debug"* ]]; then
             ./gradlew assembleDebug
             APK_SOURCE=$(find app/build/outputs/apk/debug -name "*.apk" | head -1)
             APK_DEST="app/build/outputs/apk/debug/gama-app-debug.apk"
