@@ -1,5 +1,6 @@
 package com.gama.field.data.auth
 
+import com.gama.field.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -26,9 +27,9 @@ data class DeviceInfo(
     }
 }
 
-class DeviceAuthApi {
-    private val endpointUrl = "https://apistg.gama.syneritgroup.com"
-
+class DeviceAuthApi(
+    private val endpointUrl: String = BuildConfig.API_BASE_URL
+) {
     suspend fun registerDevice(deviceInfo: DeviceInfo): Boolean = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {

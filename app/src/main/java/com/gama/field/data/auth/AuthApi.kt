@@ -25,13 +25,13 @@ class AuthApi(
     private val baseUrl: String = BuildConfig.API_BASE_URL
 ) {
     companion object {
-        private const val LOGIN_PATH = "/api/login"
+        private const val LOGIN_PATH = "/login"
         private const val DEFAULT_OFFLINE_DAYS = 3
         private const val MIN_OFFLINE_DAYS = 1
         private const val MAX_OFFLINE_DAYS = 30
     }
 
-    suspend fun login(username: String, password: String): AuthApiResult = withContext(Dispatchers.IO) {
+    suspend fun login(username: String, password: String, token: String): AuthApiResult = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
             val url = URL("${baseUrl.trimEnd('/')}$LOGIN_PATH")
@@ -40,6 +40,7 @@ class AuthApi(
                 connectTimeout = 15000
                 readTimeout = 15000
                 doOutput = true
+                setRequestProperty("Authorization", "Bearer $token")
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "application/json")
             }

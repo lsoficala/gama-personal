@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
         val inventoryRepository = InventoryRepository(database.inventoryDao())
         val userRepository = UserRepository(database.userDao())
         val authRepository = AuthRepository(
+            context = applicationContext,
             authApi = AuthApi(),
             sessionStore = AuthSessionStore(applicationContext)
         )
