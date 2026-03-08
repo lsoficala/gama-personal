@@ -41,8 +41,14 @@ object SyncManager {
         try {
             Log.i(TAG, "Iniciando proceso de exportación y sincronización")
             
-            // 1. Asegurar Wi-Fi
+            // 1. Asegurar Wi-Fi y obtener sesión
             tryEnableWifi(context)
+            val session = com.gama.field.data.auth.AuthSessionStore(context).getSession()
+            val username = session?.username ?: "General"
+            val folderName = com.gama.field.utils.NamingConfig.folderName(
+                com.gama.field.utils.NamingConfig.todayDateYYMMDD(),
+                username
+            )
 
             val id = deviceId(context)
             val invList = inventoryRepo.allInventory.first()
@@ -54,29 +60,44 @@ object SyncManager {
                 return@withContext SyncResult.Empty
             }
 
-            val inventoryCsvFile = if (invList.isNotEmpty()) InventoryCsvExporter().export(context, invList, id) else null
-            val inventoryExcelFile = if (invList.isNotEmpty()) InventoryExcelExporter().export(context, invList, id) else null
-            val usersFile = if (userList.isNotEmpty()) UserCsvExporter().export(context, userList, id) else null
+            // Exportar Inventario
+            val inventoryCsvFile = if (invList.isNotEmpty()) {
+                InventoryCsvExporter().export(context, invList, id, folderName)
+            } else null
+            val inventoryExcelFile = if (invList.isNotEmpty()) {
+                InventoryExcelExporter().export(context, invList, id, folderName)
+            } else null
+            
+            // Exportar Usuarios (CSV y Excel)
+            val usersCsvFile = if (userList.isNotEmpty()) {
+                UserCsvExporter().export(context, userList, id, folderName)
+            } else null
+            val usersExcelFile = if (userList.isNotEmpty()) {
+                com.gama.field.data.export.UserExcelExporter().export(context, userList, id, folderName)
+            } else null
             
             // 3. Sincronizar Inventario CSV
             if (inventoryCsvFile != null) {
-                val defaultNodo = invList.firstOrNull()?.nodo ?: "General"
-                val invResultCsv = tryUploadToGoogleDrive(inventoryCsvFile, isPhoto = false, isExcel = false, nodo = defaultNodo)
+                val invResultCsv = tryUploadToGoogleDrive(inventoryCsvFile, isPhoto = false, isExcel = false, folder = folderName)
                 if (invResultCsv is SyncResult.Error) return@withContext invResultCsv
             }
 
             // 3.5. Sincronizar Inventario EXCEL
             if (inventoryExcelFile != null) {
-                val defaultNodo = invList.firstOrNull()?.nodo ?: "General"
-                val invResultExcel = tryUploadToGoogleDrive(inventoryExcelFile, isPhoto = false, isExcel = true, nodo = defaultNodo)
+                val invResultExcel = tryUploadToGoogleDrive(inventoryExcelFile, isPhoto = false, isExcel = true, folder = folderName)
                 if (invResultExcel is SyncResult.Error) return@withContext invResultExcel
             }
 
-            // 4. Sincronizar Usuarios
-            if (usersFile != null) {
-                val defaultNodo = userList.firstOrNull()?.codigoNodo ?: "General"
-                val userResult = tryUploadToGoogleDrive(usersFile, isPhoto = false, isExcel = false, nodo = defaultNodo)
+            // 4. Sincronizar Usuarios CSV
+            if (usersCsvFile != null) {
+                val userResult = tryUploadToGoogleDrive(usersCsvFile, isPhoto = false, isExcel = false, folder = folderName)
                 if (userResult is SyncResult.Error) return@withContext userResult
+            }
+
+            // 4.1. Sincronizar Usuarios EXCEL
+            if (usersExcelFile != null) {
+                val userExcelResult = tryUploadToGoogleDrive(usersExcelFile, isPhoto = false, isExcel = true, folder = folderName)
+                if (userExcelResult is SyncResult.Error) return@withContext userExcelResult
             }
             
             // 4.5. Sincronizar Fotos
@@ -84,7 +105,8 @@ object SyncManager {
                 for (photo in pendingPhotos) {
                     val photoFile = File(photo.rutaArchivo)
                     if (photoFile.exists()) {
-                        val photoResult = tryUploadToGoogleDrive(photoFile, isPhoto = true, nodo = photo.nodo)
+                        // Las fotos se suben a la misma carpeta que los archivos
+                        val photoResult = tryUploadToGoogleDrive(photoFile, isPhoto = true, folder = folderName)
                         if (photoResult is SyncResult.Error) return@withContext photoResult
                         // Marcar como subida y borrar
                         photoRepo.markAsSynced(photo.id)
@@ -98,8 +120,9 @@ object SyncManager {
             userRepo.deleteAll()
             inventoryCsvFile?.delete()
             inventoryExcelFile?.delete()
-            usersFile?.delete()
-            photoRepo.deleteAll() // Ya se borraron los archivos arriba, borramos registros
+            usersCsvFile?.delete()
+            usersExcelFile?.delete()
+            photoRepo.deleteAll()
 
             Log.i(TAG, "Proceso de sincronización finalizado con éxito - Datos eliminados localmente")
             SyncResult.Success
@@ -109,12 +132,12 @@ object SyncManager {
         }
     }
 
-    private fun tryUploadToGoogleDrive(file: File, isPhoto: Boolean = false, isExcel: Boolean = false, nodo: String = ""): SyncResult {
+    private fun tryUploadToGoogleDrive(file: File, isPhoto: Boolean = false, isExcel: Boolean = false, folder: String = ""): SyncResult {
         val baseUrl = com.gama.field.utils.AppConfig.GOOGLE_APPS_SCRIPT_URL
         var uploadUrl = "$baseUrl?device_id=${java.net.URLEncoder.encode(file.name, "UTF-8")}"
         
-        if (nodo.isNotBlank()) {
-            uploadUrl += "&nodo=${java.net.URLEncoder.encode(nodo, "UTF-8")}"
+        if (folder.isNotBlank()) {
+            uploadUrl += "&nodo=${java.net.URLEncoder.encode(folder, "UTF-8")}"
         }
         
         return try {

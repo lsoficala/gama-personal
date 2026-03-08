@@ -82,7 +82,7 @@ fun UsersScreen(
     DisposableEffect(Unit) {
         onDispose {
             val state = viewModel.formState.value
-            if (state.codigoUsuario.isNotBlank() || state.direccion.isNotBlank() || state.contador.isNotBlank()) {
+            if (state.transformador.isNotBlank() || state.direccion.isNotBlank() || state.contador.isNotBlank()) {
                 viewModel.saveUser()
             }
         }
@@ -123,10 +123,10 @@ fun UsersScreen(
             Spacer(modifier = Modifier.height(16.dp))
             
             AppTextField(
-                value = formState.codigoUsuario,
-                onValueChange = { viewModel.updateField("codigoUsuario", it) },
-                label = "Código Usuario",
-                error = formState.errors["codigoUsuario"],
+                value = formState.transformador,
+                onValueChange = { viewModel.updateField("transformador", it) },
+                label = "Transformador",
+                error = formState.errors["transformador"],
                 enabled = true
             )
             AppTextField(

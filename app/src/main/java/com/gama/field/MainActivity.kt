@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
         // Crear ViewModels
         val homeViewModel = HomeViewModel(inventoryRepository, userRepository, photoRepository)
         val inventoryViewModel = InventoryViewModel(inventoryRepository, photoRepository)
-        val usersViewModel = UsersViewModel(userRepository)
+        val usersViewModel = UsersViewModel(userRepository, photoRepository)
         val loginViewModel = LoginViewModel(authRepository)
         
         // Quitamos la lógica de acceso directo anclado que generaba múltiples íconos

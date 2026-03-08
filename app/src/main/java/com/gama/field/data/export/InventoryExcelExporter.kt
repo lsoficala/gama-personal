@@ -2,14 +2,16 @@ package com.gama.field.data.export
 
 import android.content.Context
 import com.gama.field.data.model.InventoryItem
+import com.gama.field.utils.NamingConfig
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import java.io.File
 import java.io.FileOutputStream
 
 class InventoryExcelExporter : DataExporter<InventoryItem> {
-    override fun export(context: Context, items: List<InventoryItem>, deviceId: String): File {
-        val filename = "INVENTARIO-$deviceId.xlsx"
-        val file = FileExportUtils.safeFile(context, filename)
+    override fun export(context: Context, items: List<InventoryItem>, deviceId: String, folderName: String?): File {
+        val nodo = items.firstOrNull()?.nodo ?: "ND"
+        val filename = NamingConfig.inventoryFileName(nodo, "xlsx")
+        val file = FileExportUtils.safeFile(context, filename, folderName)
         
         val workbook = XSSFWorkbook()
         val sheet = workbook.createSheet("Inventario")

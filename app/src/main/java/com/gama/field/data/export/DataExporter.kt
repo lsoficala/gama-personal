@@ -14,5 +14,5 @@ interface DataExporter<T> {
      * @param deviceId Identificador del dispositivo para nombrar el archivo
      * @return El archivo generado
      */
-    fun export(context: Context, items: List<T>, deviceId: String): File
+    fun export(context: Context, items: List<T>, deviceId: String, folderName: String? = null): File
 }

@@ -14,7 +14,7 @@ import com.gama.field.data.model.User
 
 @Database(
     entities = [InventoryItem::class, User::class, InventoryPhoto::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

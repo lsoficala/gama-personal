@@ -5,7 +5,8 @@ import androidx.lifecycle.viewModelScope
 import android.content.Context
 import com.gama.field.data.model.User
 import com.gama.field.data.repository.UserRepository
-import com.gama.field.utils.renamePhotosForRecord
+import com.gama.field.data.repository.PhotoRepository
+import com.gama.field.utils.processUserPhotos
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -13,7 +14,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class UserFormState(
-    val codigoUsuario: String = "",
+    val transformador: String = "",
     val direccion: String = "",
     val contador: String = "",
     val marca: String = "",
@@ -28,7 +29,8 @@ data class UserFormState(
 )
 
 class UsersViewModel(
-    private val repository: UserRepository
+    private val repository: UserRepository,
+    private val photoRepository: PhotoRepository
 ) : ViewModel() {
     
     private val _formState = MutableStateFlow(UserFormState())
@@ -46,7 +48,7 @@ class UsersViewModel(
 
     fun updateField(field: String, value: String) {
         _formState.value = when (field) {
-            "codigoUsuario" -> _formState.value.copy(codigoUsuario = value)
+            "transformador" -> _formState.value.copy(transformador = value)
             "direccion" -> _formState.value.copy(direccion = value)
             "contador" -> _formState.value.copy(contador = value)
             "marca" -> _formState.value.copy(marca = value)
@@ -83,8 +85,8 @@ class UsersViewModel(
         val state = _formState.value
         val errors = mutableMapOf<String, String>()
         
-        if (state.codigoUsuario.isBlank()) {
-            errors["codigoUsuario"] = "El código de usuario es obligatorio"
+        if (state.transformador.isBlank()) {
+            errors["transformador"] = "El código del transformador es obligatorio"
         }
         
         if (errors.isNotEmpty()) {
@@ -94,7 +96,7 @@ class UsersViewModel(
         
         viewModelScope.launch {
             val user = User(
-                codigoUsuario = state.codigoUsuario,
+                transformador = state.transformador,
                 direccion = state.direccion,
                 contador = state.contador,
                 marca = state.marca,
@@ -108,16 +110,27 @@ class UsersViewModel(
             )
             val insertedId = repository.insert(user)
             
-            // Renombrar fotos usando el ID del usuario como nombre base
-            val fotosFinales = if (context != null && state.fotos.isNotEmpty()) {
-                renamePhotosForRecord(context, state.fotos, insertedId)
+            // Renombrar fotos usando la nueva nomenclatura lógica y registrar para sincronización
+            val processedPhotos = if (context != null && state.fotos.isNotEmpty()) {
+                com.gama.field.utils.processUserPhotos(
+                    context, 
+                    state.fotos, 
+                    state.codigoNodo, 
+                    state.transformador, 
+                    state.contador,
+                    insertedId.toString()
+                )
             } else {
-                state.fotos
+                emptyList()
             }
             
-            if (fotosFinales != state.fotos) {
-                // Update user with renamed photos
-                val updatedUser = user.copy(id = insertedId, fotos = fotosFinales)
+            // Registrar fotos procesadas en la cola de sincronización
+            processedPhotos.forEach { photoRepository.insertPhoto(it) }
+            
+            // Actualizar el usuario con los nombres finales de los archivos
+            if (processedPhotos.isNotEmpty()) {
+                val finalPhotoNames = processedPhotos.map { it.nombreArchivo }
+                val updatedUser = user.copy(id = insertedId, fotos = finalPhotoNames)
                 repository.update(updatedUser)
             }
             
