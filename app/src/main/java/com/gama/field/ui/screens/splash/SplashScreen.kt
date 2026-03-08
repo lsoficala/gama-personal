@@ -23,16 +23,25 @@ import androidx.compose.ui.unit.sp
 import com.gama.field.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.CircularProgressIndicator
+import com.gama.field.ui.screens.splash.DeviceAuthViewModel
+import com.gama.field.ui.screens.splash.DeviceAuthState
 
 @Composable
 fun SplashScreen(
+    viewModel: DeviceAuthViewModel,
     onSplashFinished: () -> Unit
 ) {
     val topGradientHeight = remember { Animatable(0f) }
     val bottomGradientHeight = remember { Animatable(0f) }
     val alpha = remember { Animatable(0f) }
     
+    val authState by viewModel.authState.collectAsState()
+
     LaunchedEffect(key1 = true) {
+        viewModel.checkDeviceAuthorization()
         // Animación de degradados brotando
         launch {
             topGradientHeight.animateTo(
@@ -61,10 +70,13 @@ fun SplashScreen(
                 durationMillis = 1000
             )
         )
-        
-        // Esperar antes de navegar
-        delay(1200)
-        onSplashFinished()
+    }
+
+    LaunchedEffect(authState) {
+        if (authState == DeviceAuthState.AUTHORIZED) {
+            delay(1200) // Small delay for aesthetic purposes when authorized
+            onSplashFinished()
+        }
     }
     
     Box(
@@ -140,6 +152,20 @@ fun SplashScreen(
                 color = Color(0xFF78B23F), // Verde Gama para contraste
                 modifier = Modifier.alpha(alpha.value)
             )
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            if (authState == DeviceAuthState.LOADING) {
+                CircularProgressIndicator(color = Color(0xFF1A699D))
+            } else if (authState == DeviceAuthState.UNAUTHORIZED) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Dispositivo no autorizado",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Red
+                )
+            }
         }
     }
 }

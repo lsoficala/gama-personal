@@ -21,6 +21,9 @@ import com.gama.field.ui.screens.home.HomeViewModel
 import com.gama.field.ui.screens.inventory.InventoryViewModel
 import com.gama.field.ui.screens.login.LoginViewModel
 import com.gama.field.ui.screens.users.UsersViewModel
+import com.gama.field.ui.screens.splash.DeviceAuthViewModel
+import com.gama.field.ui.screens.splash.DeviceAuthViewModelFactory
+import com.gama.field.data.auth.DeviceAuthRepository
 import com.gama.field.ui.theme.GamaFieldTheme
 
 class MainActivity : ComponentActivity() {
@@ -36,9 +39,11 @@ class MainActivity : ComponentActivity() {
         val inventoryRepository = InventoryRepository(database.inventoryDao())
         val userRepository = UserRepository(database.userDao())
         val authRepository = AuthRepository(
+            context = applicationContext,
             authApi = AuthApi(),
             sessionStore = AuthSessionStore(applicationContext)
         )
+        val deviceAuthRepository = DeviceAuthRepository(applicationContext)
         val photoRepository = PhotoRepository(database.photoDao())
         
         // Crear ViewModels
@@ -46,6 +51,8 @@ class MainActivity : ComponentActivity() {
         val inventoryViewModel = InventoryViewModel(inventoryRepository, photoRepository)
         val usersViewModel = UsersViewModel(userRepository)
         val loginViewModel = LoginViewModel(authRepository)
+        val deviceAuthViewModel = DeviceAuthViewModelFactory(deviceAuthRepository)
+            .create(DeviceAuthViewModel::class.java)
         
         // Quitamos la lógica de acceso directo anclado que generaba múltiples íconos
 
@@ -62,6 +69,7 @@ class MainActivity : ComponentActivity() {
                         inventoryViewModel = inventoryViewModel,
                         usersViewModel = usersViewModel,
                         loginViewModel = loginViewModel,
+                        deviceAuthViewModel = deviceAuthViewModel,
                         showSplash = isColdStart
                     )
                 }

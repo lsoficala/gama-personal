@@ -1,20 +1,45 @@
 package com.gama.field.data.auth
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
+import com.gama.field.BuildConfig
+
 sealed class LoginResult {
     data class Success(val session: AuthSession) : LoginResult()
     data class Error(val message: String, val isNetworkError: Boolean = false) : LoginResult()
 }
-
 class AuthRepository(
+    private val context: Context,
     private val authApi: AuthApi,
-    private val sessionStore: AuthSessionStore
+    private val sessionStore: AuthSessionStore,
+    private val deviceAuthApi: DeviceAuthApi = DeviceAuthApi()
 ) {
     companion object {
         private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
     }
 
+    @SuppressLint("HardwareIds")
+    private fun getDeviceInfo(): DeviceInfo {
+        val androidId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "UNKNOWN_ID"
+        return DeviceInfo(
+            deviceId = androidId,
+            model = Build.MODEL,
+            brand = Build.BRAND,
+            androidVersion = Build.VERSION.RELEASE,
+            appVersion = BuildConfig.VERSION_NAME
+        )
+    }
+
     suspend fun login(username: String, password: String): LoginResult {
-        return when (val result = authApi.login(username, password)) {
+        val deviceInfo = getDeviceInfo()
+        val token = deviceAuthApi.getToken(deviceInfo)
+        if (token.isNullOrEmpty()) {
+            return LoginResult.Error("No se pudo obtener el token del dispositivo", isNetworkError = false)
+        }
+
+        return when (val result = authApi.login(username, password, token)) {
             is AuthApiResult.Success -> {
                 val payload = result.payload
                 val session = AuthSession(
