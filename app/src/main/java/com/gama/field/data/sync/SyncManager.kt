@@ -19,6 +19,8 @@ import com.gama.field.data.repository.UserRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import com.gama.field.data.api.UploadApi
+import com.gama.field.data.api.UploadApiResult
 import java.io.File
 
 /**
@@ -26,6 +28,7 @@ import java.io.File
  */
 object SyncManager {
     private const val TAG = "SyncManager"
+    private val uploadRepository = com.gama.field.data.api.UploadRepository(com.gama.field.data.api.UploadApi())
 
     fun deviceId(context: Context): String {
         return Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
@@ -41,6 +44,14 @@ object SyncManager {
         try {
             Log.i(TAG, "Iniciando proceso de exportación y sincronización")
             
+            val id = deviceId(context)
+            
+            // 0. Obtener Token de Subida usando el nuevo repositorio
+            val uploadToken = uploadRepository.getUploadToken(id)
+            if (uploadToken == null) {
+                return@withContext SyncResult.Error("No se pudo obtener el token de autorización para la subida")
+            }
+            
             // 1. Asegurar Wi-Fi y obtener sesión
             tryEnableWifi(context)
             val session = com.gama.field.data.auth.AuthSessionStore(context).getSession()
@@ -50,7 +61,6 @@ object SyncManager {
                 username
             )
 
-            val id = deviceId(context)
             val invList = inventoryRepo.allInventory.first()
             val userList = userRepo.allUsers.first()
             val pendingPhotos = photoRepo.getPendingPhotos()
@@ -78,25 +88,25 @@ object SyncManager {
             
             // 3. Sincronizar Inventario CSV
             if (inventoryCsvFile != null) {
-                val invResultCsv = tryUploadToGoogleDrive(inventoryCsvFile, isPhoto = false, isExcel = false, folder = folderName)
+                val invResultCsv = uploadToGamaApi(inventoryCsvFile, id, uploadToken)
                 if (invResultCsv is SyncResult.Error) return@withContext invResultCsv
             }
 
             // 3.5. Sincronizar Inventario EXCEL
             if (inventoryExcelFile != null) {
-                val invResultExcel = tryUploadToGoogleDrive(inventoryExcelFile, isPhoto = false, isExcel = true, folder = folderName)
+                val invResultExcel = uploadToGamaApi(inventoryExcelFile, id, uploadToken)
                 if (invResultExcel is SyncResult.Error) return@withContext invResultExcel
             }
 
             // 4. Sincronizar Usuarios CSV
             if (usersCsvFile != null) {
-                val userResult = tryUploadToGoogleDrive(usersCsvFile, isPhoto = false, isExcel = false, folder = folderName)
+                val userResult = uploadToGamaApi(usersCsvFile, id, uploadToken)
                 if (userResult is SyncResult.Error) return@withContext userResult
             }
 
             // 4.1. Sincronizar Usuarios EXCEL
             if (usersExcelFile != null) {
-                val userExcelResult = tryUploadToGoogleDrive(usersExcelFile, isPhoto = false, isExcel = true, folder = folderName)
+                val userExcelResult = uploadToGamaApi(usersExcelFile, id, uploadToken)
                 if (userExcelResult is SyncResult.Error) return@withContext userExcelResult
             }
             
@@ -105,8 +115,7 @@ object SyncManager {
                 for (photo in pendingPhotos) {
                     val photoFile = File(photo.rutaArchivo)
                     if (photoFile.exists()) {
-                        // Las fotos se suben a la misma carpeta que los archivos
-                        val photoResult = tryUploadToGoogleDrive(photoFile, isPhoto = true, folder = folderName)
+                        val photoResult = uploadToGamaApi(photoFile, id, uploadToken)
                         if (photoResult is SyncResult.Error) return@withContext photoResult
                         // Marcar como subida y borrar
                         photoRepo.markAsSynced(photo.id)
@@ -132,53 +141,18 @@ object SyncManager {
         }
     }
 
-    private fun tryUploadToGoogleDrive(file: File, isPhoto: Boolean = false, isExcel: Boolean = false, folder: String = ""): SyncResult {
-        val baseUrl = com.gama.field.utils.AppConfig.GOOGLE_APPS_SCRIPT_URL
-        var uploadUrl = "$baseUrl?device_id=${java.net.URLEncoder.encode(file.name, "UTF-8")}"
-        
-        if (folder.isNotBlank()) {
-            uploadUrl += "&nodo=${java.net.URLEncoder.encode(folder, "UTF-8")}"
+    private suspend fun uploadToGamaApi(file: File, deviceId: String, token: String): SyncResult {
+        Log.i(TAG, "Subiendo archivo ${file.name} a la API de Gama...")
+        return when (val result = uploadRepository.uploadFile(file, deviceId, token)) {
+            is com.gama.field.data.api.UploadApiResult.Success -> {
+                Log.d(TAG, "Subida exitosa: ${file.name}")
+                SyncResult.Success
+            }
+            is com.gama.field.data.api.UploadApiResult.Error -> {
+                Log.e(TAG, "Error subiendo ${file.name}: ${result.message}")
+                SyncResult.Error(result.message)
+            }
         }
-        
-        return try {
-            val url = java.net.URL(uploadUrl)
-            Log.i(TAG, "Attempting upload to: $uploadUrl")
-            
-            val connection = url.openConnection() as java.net.HttpURLConnection
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            
-            val contentType = when {
-                isPhoto -> "image/jpeg"
-                isExcel -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                else -> "text/csv"
-            }
-            connection.setRequestProperty("Content-Type", contentType)
-            // REMOVED: Authorization header for public Google Apps Script to avoid 403
-            
-            file.inputStream().use { input ->
-                connection.outputStream.use { output ->
-                    input.copyTo(output)
-                }
-            }
-            
-            val responseCode = connection.responseCode
-            Log.d(TAG, "GDrive Upload Response Code: $responseCode for ${file.name}")
-            
-            if (responseCode in 200..299) {
-                SyncResult.Success 
-            } else {
-                val errorMsg = connection.errorStream?.bufferedReader()?.use { it.readText() } ?: "Sin detalle"
-                val cleanMsg = stripHtml(errorMsg).take(150) // Truncate to avoid UI overflow
-                SyncResult.Error("Servidor respondió $responseCode: $cleanMsg...")
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error uploading ${file.name} to Google Drive", e)
-            SyncResult.Error("Error de red: ${e.message}")
-        }
-    }
-    private fun stripHtml(html: String): String {
-        return html.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim()
     }
 
     private fun isWifiConnected(context: Context): Boolean {
