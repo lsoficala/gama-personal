@@ -76,48 +76,35 @@ fun processInventoryPhotos(
     context: Context,
     fotos: List<String>,
     nodo: String,
+    estructura: String,
     itemId: String
 ): List<InventoryPhoto> {
     Log.d("GAMA_PHOTO_DBG", "Starting processInventoryPhotos for item $itemId with ${fotos.size} photos")
     if (fotos.isEmpty()) return emptyList()
     
-    val timeFormat = SimpleDateFormat("yyMMdd-HHmmss", Locale.getDefault())
-    val deviceId = getDeviceId(context)
-    val safeNodo = nodo.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-    
     val targetDir = File(context.getExternalFilesDir(null), "fotosGama")
-    Log.d("GAMA_PHOTO_DBG", "Target directory is: ${targetDir.absolutePath}")
     if (!targetDir.exists()) {
-        val created = targetDir.mkdirs()
-        Log.d("GAMA_PHOTO_DBG", "Target dir created: $created")
+        targetDir.mkdirs()
     }
 
     val inventoryPhotos = mutableListOf<InventoryPhoto>()
 
     fotos.forEachIndexed { index, photoData ->
-        Log.d("GAMA_PHOTO_DBG", "Processing photoData: $photoData")
         val parts = photoData.split("|", limit = 2)
-        val name = parts.getOrNull(0) ?: photoData
         val uriString = parts.getOrNull(1) ?: return@forEachIndexed
         
         try {
             val uri = Uri.parse(uriString)
-            // sumamos segundos basados en el indice para evitar nombres duplicados
-            val captureTime = Date(System.currentTimeMillis() + index * 1000)
-            val dateStr = timeFormat.format(captureTime)
-            
-            val newFileName = "$safeNodo-$deviceId-$dateStr-$itemId.jpg"
+            val consecutivo = index + 1
+            // Usar NamingConfig para el nombre lógico solicitado
+            val newFileName = NamingConfig.inventoryPhotoName(nodo, estructura, consecutivo)
             val newFile = File(targetDir, newFileName)
-            Log.d("GAMA_PHOTO_DBG", "New file path: ${newFile.absolutePath}")
             
-            // Usar contentResolver para leer con seguridad los datos enviados desde un content URI
             context.contentResolver.openInputStream(uri)?.use { input ->
                 newFile.outputStream().use { output ->
                     input.copyTo(output)
                 }
             }
-            
-            Log.d("GAMA_PHOTO_DBG", "File copied. exists=${newFile.exists()}, length=${newFile.length()}")
             
             if (newFile.exists() && newFile.length() > 0) {
                 // Borrar archivo original de la memoria interna
@@ -136,20 +123,71 @@ fun processInventoryPhotos(
                 val newInventoryPhoto = InventoryPhoto(
                     item = itemId,
                     nodo = nodo,
-                    consecutivo = index + 1,
+                    consecutivo = consecutivo,
                     nombreArchivo = newFileName,
                     rutaArchivo = newFile.absolutePath
                 )
-                Log.d("GAMA_PHOTO_DBG", "Adding InventoryPhoto record: $newInventoryPhoto")
                 inventoryPhotos.add(newInventoryPhoto)
-            } else {
-                Log.w("GAMA_PHOTO_DBG", "New file is empty or does not exist, skipping rename")
             }
         } catch (e: Exception) {
             Log.e("GAMA_PHOTO_DBG", "Exception processing photo", e)
         }
     }
     return inventoryPhotos
+}
+
+/**
+ * Procesa las fotos de usuarios con la nueva nomenclatura.
+ */
+fun processUserPhotos(
+    context: Context,
+    fotos: List<String>,
+    nodo: String,
+    transformador: String,
+    contador: String,
+    userId: String
+): List<InventoryPhoto> {
+    if (fotos.isEmpty()) return emptyList()
+    val targetDir = File(context.getExternalFilesDir(null), "fotosGama")
+    if (!targetDir.exists()) targetDir.mkdirs()
+
+    val userPhotos = mutableListOf<InventoryPhoto>()
+
+    fotos.forEachIndexed { index, photoData ->
+        val parts = photoData.split("|", limit = 2)
+        val uriString = parts.getOrNull(1) ?: return@forEachIndexed
+        
+        try {
+            val uri = Uri.parse(uriString)
+            val consecutivo = index + 1
+            val newFileName = NamingConfig.userPhotoName(nodo, transformador, contador, consecutivo)
+            val newFile = File(targetDir, newFileName)
+
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                newFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+
+            if (newFile.exists() && newFile.length() > 0) {
+                // Borrar original
+                val originalFilename = uri.lastPathSegment
+                if (originalFilename != null) {
+                    File(context.filesDir, "Pictures/$originalFilename").delete()
+                }
+                
+                val photoRecord = InventoryPhoto(
+                    item = userId,
+                    nodo = nodo,
+                    consecutivo = consecutivo,
+                    nombreArchivo = newFileName,
+                    rutaArchivo = newFile.absolutePath
+                )
+                userPhotos.add(photoRecord)
+            }
+        } catch (_: Exception) { }
+    }
+    return userPhotos
 }
 
 /**
@@ -224,3 +262,5 @@ fun addWatermarkToImage(context: Context, uri: Uri, info: List<String>) {
         e.printStackTrace()
     }
 }
+
+

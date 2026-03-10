@@ -171,7 +171,7 @@ private fun UserCard(user: User) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "Código: ${user.codigoUsuario.ifBlank { "-" }}",
+                text = "Transformador: ${user.transformador.ifBlank { "-" }}",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )

@@ -187,7 +187,7 @@ class InventoryViewModel(
             
             val inventoryPhotos = if (context != null && state.fotos.isNotEmpty()) {
                 com.gama.field.utils.processInventoryPhotos(
-                    context, state.fotos, state.nodo, nextItemNum
+                    context, state.fotos, state.nodo, state.estructura, nextItemNum
                 )
             } else {
                 emptyList()

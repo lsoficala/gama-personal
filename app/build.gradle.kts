@@ -22,7 +22,7 @@ android {
 
     defaultConfig {
         applicationId = "com.gama.field"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
@@ -48,6 +48,7 @@ android {
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -64,6 +65,13 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/DEPENDENCIES"
+            excludes += "META-INF/LICENSE*"
+            excludes += "META-INF/license*"
+            excludes += "META-INF/NOTICE*"
+            excludes += "META-INF/notice*"
+            excludes += "META-INF/ASL2.0*"
+            excludes += "META-INF/*.xml"
         }
     }
 }
@@ -105,6 +113,11 @@ dependencies {
 
     // Coil para cargar imágenes (evidencia fotográfica)
     implementation("io.coil-kt:coil-compose:2.5.0")
+
+    // Apache POI para exportación Excel
+    implementation("org.apache.poi:poi:5.2.5")
+    implementation("org.apache.poi:poi-ooxml:5.2.5")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 
     // Testing
     testImplementation("junit:junit:4.13.2")

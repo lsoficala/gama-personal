@@ -10,7 +10,7 @@ import com.google.gson.reflect.TypeToken
 data class User(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
-    val codigoUsuario: String,
+    val transformador: String,       // antes: codigoUsuario
     val direccion: String,
     val contador: String,
     val marca: String,
