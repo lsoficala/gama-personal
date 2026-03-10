@@ -7,7 +7,7 @@ package com.gama.field.utils
  */
 object AppConfig {
     // Current Apps Script Web App URL (Legacy)
-    const val GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhNVrXqw_1K7rfdm4NL7IBoDr2laLx3bzns5V4GtynuSOnwXSMNAciqCgOlvUU2Tic/exec"
+    const val GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwjyy4TBBMg4DgI2W7dJ5H3kQppSsYWWy0bFP6ov238vSHbC6fUscRu70goTgKMhus/exec"
 
     // New API URLs
     const val UPLOAD_TOKEN_URL = "https://api.gama.syneritgroup.com/token"
